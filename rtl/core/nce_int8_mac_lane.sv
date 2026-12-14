@@ -118,16 +118,23 @@ module nce_int8_mac_lane (
         stage_valid_q &&
         accumulator_ready;
 
+    // Reset contract (reset-tree fix): stage_fp32_q (32 flops/lane)
+    // carries no reset and is not zeroed on clear/pop; it is consumed
+    // only on stage_pop, which requires stage_valid_q.
+    always_ff @(posedge clk_i) begin
+        if (stage_push) begin
+            stage_fp32_q <= dot_fp32_comb;
+        end
+    end
+
     always_ff @(posedge clk_i or negedge rst_ni) begin
         if (!rst_ni) begin
             stage_valid_q       <= 1'b0;
-            stage_fp32_q        <= 32'h0000_0000;
             update_pending_q    <= 1'b0;
             accumulator_update_o <= 1'b0;
         end
         else if (clear_i) begin
             stage_valid_q       <= 1'b0;
-            stage_fp32_q        <= 32'h0000_0000;
             update_pending_q    <= 1'b0;
             accumulator_update_o <= 1'b0;
         end
@@ -141,23 +148,19 @@ module nce_int8_mac_lane (
             case ({stage_push, stage_pop})
                 2'b10: begin
                     stage_valid_q <= 1'b1;
-                    stage_fp32_q  <= dot_fp32_comb;
                 end
 
                 2'b01: begin
                     stage_valid_q <= 1'b0;
-                    stage_fp32_q  <= 32'h0000_0000;
                 end
 
                 2'b11: begin
                     // Consume the old value and replace it with the new one.
                     stage_valid_q <= 1'b1;
-                    stage_fp32_q  <= dot_fp32_comb;
                 end
 
                 default: begin
                     stage_valid_q <= stage_valid_q;
-                    stage_fp32_q  <= stage_fp32_q;
                 end
             endcase
         end

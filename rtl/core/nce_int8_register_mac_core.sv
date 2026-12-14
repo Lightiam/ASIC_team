@@ -184,28 +184,31 @@ module nce_int8_register_mac_core (
         simd_valid &&
         simd_ready;
 
+    // Reset contract (reset-tree fix): only operand_stage_valid_q is
+    // asynchronously reset. The 512 operand data flops carry no reset
+    // and are not zeroed on clear/pop: simd_valid is gated by
+    // operand_stage_valid_q, so stale operands are never consumed.
     always_ff @(posedge clk_i or negedge rst_ni) begin
         if (!rst_ni) begin
             operand_stage_valid_q <= 1'b0;
-            operand_vector_q      <= 256'b0;
-            operand_matrix_q      <= 256'b0;
         end
         else if (register_clear_i || accumulator_clear_i) begin
             operand_stage_valid_q <= 1'b0;
-            operand_vector_q      <= 256'b0;
-            operand_matrix_q      <= 256'b0;
         end
         else if (operand_push) begin
             // Capture, including same-cycle write-through forwarding.
             // Also the refill case: pop and push on the same edge.
             operand_stage_valid_q <= 1'b1;
-            operand_vector_q      <= vector_operand;
-            operand_matrix_q      <= matrix_operand;
         end
         else if (operand_pop) begin
             operand_stage_valid_q <= 1'b0;
-            operand_vector_q      <= 256'b0;
-            operand_matrix_q      <= 256'b0;
+        end
+    end
+
+    always_ff @(posedge clk_i) begin
+        if (operand_push) begin
+            operand_vector_q <= vector_operand;
+            operand_matrix_q <= matrix_operand;
         end
     end
 

@@ -1,0 +1,70 @@
+name: harden-int8
+
+# Phase 1 (Die 1 digital ASIC): LibreLane hardening of nce_axi_int8_top
+# on SkyWater SKY130. Uploads GDS + signoff reports as artifacts.
+# This job proves block-level hardening only: no pad ring, regfile is
+# flop-mapped (no SRAM macro), SerDes/PHY is procured IP, not in this flow.
+
+on:
+  push:
+    paths:
+      - "flow/nce_int8/**"
+      - "rtl/**"
+      - ".github/workflows/harden-int8.yml"
+  pull_request:
+    paths:
+      - "flow/nce_int8/**"
+      - "rtl/**"
+      - ".github/workflows/harden-int8.yml"
+  workflow_dispatch:
+
+jobs:
+  harden:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - name: checkout repo
+        uses: actions/checkout@v6
+
+      - name: Guard - SerDes stub must stay out of the GDS file list
+        run: |
+          if grep -q "serdes" flow/nce_int8/config.json; then
+            echo "ERROR: behavioural SerDes stub found in flow/nce_int8/config.json"
+            exit 1
+          fi
+          echo "OK: no SerDes stub in file list"
+
+      - name: Install LibreLane
+        run: python3 -m pip install --upgrade librelane
+
+      - name: Harden nce_axi_int8_top (LibreLane, dockerized)
+        run: |
+          python3 -m librelane --dockerized \
+            -m "$GITHUB_WORKSPACE" \
+            --run-tag ci --overwrite \
+            flow/nce_int8/config.json
+
+      - name: Summarise signoff metrics
+        if: always()
+        run: |
+          metrics=$(find flow/nce_int8/runs -name "metrics.csv" | head -1)
+          if [ -n "$metrics" ]; then
+            echo "### nce_axi_int8_top signoff metrics" >> "$GITHUB_STEP_SUMMARY"
+            echo '```csv' >> "$GITHUB_STEP_SUMMARY"
+            cat "$metrics" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No metrics.csv produced - flow failed before signoff." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload GDS and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nce_axi_int8_top-signoff
+          path: |
+            flow/nce_int8/runs/ci/final/**
+            flow/nce_int8/runs/ci/*-*/reports/**
+            flow/nce_int8/runs/ci/metrics.csv
+          if-no-files-found: warn
+          retention-days: 90

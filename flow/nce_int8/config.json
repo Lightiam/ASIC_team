@@ -10,7 +10,7 @@
   "FP_CORE_UTIL": 15,
   "GRT_ADJUSTMENT": 0.4,
   "GRT_ALLOW_CONGESTION": true,
-  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.1,
+  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
   "LINTER_INCLUDE_PDK_MODELS": true,
   "PDK": "sky130A",
   "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
@@ -48,15 +48,5 @@
     "dir::../../rtl/memory/nce_regfile_16x256.sv",
     "dir::../../rtl/memory/nce_register_banks.sv",
     "dir::../../rtl/top/nce_axi_int8_top.sv"
-  ],
-  "//timingfix": "local6 Dec13: local5 crashed antenna repair GRT-0183 heap underflow (margin20/iters5). Antenna back to iters3/margin10 defaults. Keep AREA synth, timing-driven PL, post-GRT resizer, margins 0.1.",
-  "SYNTH_STRATEGY": "AREA 0",
-  "PL_TIMING_DRIVEN": true,
-  "RUN_POST_GRT_RESIZER_TIMING": true,
-  "PL_RESIZER_SETUP_SLACK_MARGIN": 0.1,
-  "GRT_RESIZER_SETUP_SLACK_MARGIN": 0.1,
-  "DRT_ANTENNA_REPAIR_ITERS": 3,
-  "GRT_ANTENNA_REPAIR_ITERS": 3,
-  "DRT_ANTENNA_REPAIR_MARGIN": 10,
-  "GRT_ANTENNA_REPAIR_MARGIN": 10
+  ]
 }

@@ -268,13 +268,6 @@ module nce_fp32_accumulator (
             inexact_o           <= 1'b0;
 
             pipe_valid_q           <= 1'b0;
-            pipe_special_handled_q <= 1'b0;
-            pipe_special_result_q  <= 32'h0000_0000;
-            pipe_special_invalid_q <= 1'b0;
-            pipe_raw_sign_q        <= 1'b0;
-            pipe_raw_exponent_q    <= 8'h00;
-            pipe_raw_significand_q <= 28'h000_0000;
-            pipe_raw_exact_zero_q  <= 1'b0;
         end
         else if (clear_i) begin
             // Clear also flushes an in-flight stage-2 add.
@@ -287,13 +280,6 @@ module nce_fp32_accumulator (
             inexact_o           <= 1'b0;
 
             pipe_valid_q           <= 1'b0;
-            pipe_special_handled_q <= 1'b0;
-            pipe_special_result_q  <= 32'h0000_0000;
-            pipe_special_invalid_q <= 1'b0;
-            pipe_raw_sign_q        <= 1'b0;
-            pipe_raw_exponent_q    <= 8'h00;
-            pipe_raw_significand_q <= 28'h000_0000;
-            pipe_raw_exact_zero_q  <= 1'b0;
         end
         else begin
             // Stage 2 commit.
@@ -310,16 +296,23 @@ module nce_fp32_accumulator (
             // Stage 1 capture. input_accepted and pipe_valid_q are
             // mutually exclusive because ready requires an empty pipe.
             pipe_valid_q <= input_accepted;
+        end
+    end
 
-            if (input_accepted) begin
-                pipe_special_handled_q <= special_handled;
-                pipe_special_result_q  <= special_result;
-                pipe_special_invalid_q <= special_invalid;
-                pipe_raw_sign_q        <= raw_sign;
-                pipe_raw_exponent_q    <= raw_exponent;
-                pipe_raw_significand_q <= raw_significand;
-                pipe_raw_exact_zero_q  <= raw_exact_zero;
-            end
+    // Reset contract (reset-tree fix): pipe data flops carry no reset
+    // and are not zeroed on clear; commit happens only when
+    // pipe_valid_q is set, and capture overwrites every pipe field.
+    // accumulator_q and the sticky flags above keep async reset/clear
+    // because they are directly readable.
+    always_ff @(posedge clk_i) begin
+        if (input_accepted) begin
+            pipe_special_handled_q <= special_handled;
+            pipe_special_result_q  <= special_result;
+            pipe_special_invalid_q <= special_invalid;
+            pipe_raw_sign_q        <= raw_sign;
+            pipe_raw_exponent_q    <= raw_exponent;
+            pipe_raw_significand_q <= raw_significand;
+            pipe_raw_exact_zero_q  <= raw_exact_zero;
         end
     end
 

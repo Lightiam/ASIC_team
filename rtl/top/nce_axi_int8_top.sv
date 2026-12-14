@@ -73,6 +73,32 @@ module nce_axi_int8_top (
     // AXI frontend to CSR backend
     // -------------------------------------------------------------------------
 
+    // Reset contract (reset-tree fix, Dec 14 2026): rst_ni may assert
+    // asynchronously at any time and asserts the internal reset
+    // immediately; deassertion is synchronised to clk_i through two
+    // flops, so internal rst_sync_n releases two clock edges after
+    // rst_ni rises. rst_ni therefore drives only the synchronizer
+    // RESET_B pins; recovery/removal on the first synchronizer flop is
+    // absorbed by the second flop (standard async-assert/sync-deassert
+    // practice). Downstream, only control/valid/state flops carry
+    // async reset; datapath storage (regfile array, operand stage,
+    // MAC stage, accumulator pipe) is valid-gated and reset-free.
+    // The wrapper must still guarantee clk_i runs for at least two
+    // cycles after rst_ni deasserts before expecting AXI ready.
+    logic        rst_sync_meta_n;
+    logic        rst_sync_n;
+
+    always_ff @(posedge clk_i or negedge rst_ni) begin
+        if (!rst_ni) begin
+            rst_sync_meta_n <= 1'b0;
+            rst_sync_n      <= 1'b0;
+        end
+        else begin
+            rst_sync_meta_n <= 1'b1;
+            rst_sync_n      <= rst_sync_meta_n;
+        end
+    end
+
     logic        backend_write_valid;
     logic        backend_write_ready;
     logic [31:0] backend_write_addr;
@@ -143,7 +169,7 @@ module nce_axi_int8_top (
 
     nce_axi4lite_frontend u_axi_frontend (
         .clk_i               (clk_i),
-        .rst_ni              (rst_ni),
+        .rst_ni              (rst_sync_n),
 
         .s_axi_awaddr_i      (s_axi_awaddr_i),
         .s_axi_awprot_i      (s_axi_awprot_i),
@@ -191,7 +217,7 @@ module nce_axi_int8_top (
 
     nce_axi_csr_backend u_csr_backend (
         .clk_i                       (clk_i),
-        .rst_ni                      (rst_ni),
+        .rst_ni                      (rst_sync_n),
 
         .write_valid_i               (backend_write_valid),
         .write_ready_o               (backend_write_ready),
@@ -257,7 +283,7 @@ module nce_axi_int8_top (
 
     nce_int8_command_core u_command_core (
         .clk_i                       (clk_i),
-        .rst_ni                      (rst_ni),
+        .rst_ni                      (rst_sync_n),
 
         .register_clear_i            (register_clear),
         .accumulator_clear_i         (accumulator_clear),

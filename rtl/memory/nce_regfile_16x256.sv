@@ -178,25 +178,28 @@ module nce_regfile_16x256 #(
     // Sequential state
     // -------------------------------------------------------------------------
 
+    // Reset contract (reset-tree fix, Dec 14 2026): only valid_q is
+    // asynchronously reset. The storage array registers_q (8192 flops per
+    // bank pair) carries no reset: reads are gated by valid_q and the
+    // first write to an invalid register merges against zero, so stale
+    // or uninitialised storage can never be observed. This is the same
+    // argument clear_i already relied on. Removing the storage from the
+    // reset tree is what shrinks RESET_B fanout; behaviour is unchanged.
     always_ff @(posedge clk_i or negedge rst_ni) begin
         if (!rst_ni) begin
             valid_q <= {REGISTER_COUNT{1'b0}};
-
-            for (
-                int unsigned register_index = 0;
-                register_index < REGISTER_COUNT;
-                register_index = register_index + 1
-            ) begin
-                registers_q[register_index] <=
-                    {REGISTER_WIDTH{1'b0}};
-            end
         end
         else if (clear_i) begin
             valid_q <= {REGISTER_COUNT{1'b0}};
         end
         else if (write_commit) begin
+            valid_q[write_addr_i] <= 1'b1;
+        end
+    end
+
+    always_ff @(posedge clk_i) begin
+        if (write_commit) begin
             registers_q[write_addr_i] <= write_merged_data;
-            valid_q[write_addr_i]     <= 1'b1;
         end
     end
 

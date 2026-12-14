@@ -1,0 +1,204 @@
+# Signoff guard — FAB_READY_PROGRAMME.md gap G-08 (verification and CI).
+#
+# Purpose: stop a false PASS. The phasec4 example metrics describe a real
+# standalone int8 die that is NOT full signoff (I/O hold -0.085 ns worst,
+# 5,987 slew violations, antenna 1 net / 1 pin, cap count not evidenced,
+# no pad ring / ESD / seal ring). scripts/signoff/signoff_checklist.py
+# must FAIL on it. If it ever passes, this workflow fails.
+#
+# This workflow does not claim the full photonic accelerator is fab-ready.
+# It guards the checklist, the host-interface skeleton simulation, and
+# lint on the host-interface RTL. Existing workflows (test, gds, docs)
+# are untouched and keep covering the Tiny Tapeout tile.
+name: signoff-guard
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signoff-guard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  signoff-checklist-guard:
+    name: Signoff checklist (phasec4 must FAIL)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+
+      - name: Checklist script compiles (stdlib only)
+        run: |
+          python3 --version
+          python3 -m py_compile scripts/signoff/signoff_checklist.py
+
+      - name: phasec4 example must FAIL correctly (false-PASS guard)
+        run: |
+          set +e
+          python3 scripts/signoff/signoff_checklist.py \
+            scripts/signoff/example_metrics_phasec4.json | tee phasec4.out
+          code=${PIPESTATUS[0]}
+          set -e
+          echo "signoff_checklist exit code: $code (expected 1 = NOT FAB-READY)"
+          if [ "$code" -eq 0 ]; then
+            echo "::error::FALSE PASS: phasec4 example passed the signoff checklist. It must fail (hold/slew/antenna/cap/pad-ring/ESD/seal-ring). Do not merge."
+            exit 1
+          fi
+          test "$code" -eq 1
+          grep -q "OVERALL: NOT FAB-READY" phasec4.out
+          grep -q "^\[FAIL\] hold_slack" phasec4.out
+          grep -q "^\[FAIL\] slew_violations" phasec4.out
+          grep -q "^\[FAIL\] antenna_nets" phasec4.out
+          grep -q "^\[FAIL\] cap_violations" phasec4.out
+          grep -q "^\[FAIL\] pad_ring_present" phasec4.out
+          grep -q "^\[FAIL\] esd_present" phasec4.out
+          grep -q "^\[FAIL\] seal_ring_present" phasec4.out
+          grep -q "^\[PASS\] setup_slack" phasec4.out
+          echo "OK: phasec4 failed for the right reasons; setup/DRC/LVS still pass."
+
+      - name: Synthetic complete-evidence metrics must PASS (script is not stuck on FAIL)
+        run: |
+          # Synthetic fixture generated in CI only. It is NOT a design, NOT
+          # evidence, and NOT a fab-ready claim; it only proves the script
+          # can pass when every checked gate has passing evidence.
+          cat > "$RUNNER_TEMP/synthetic_all_pass.json" <<'JSON'
+          {
+            "design": "SYNTHETIC CI FIXTURE - not a real design",
+            "run": "ci-guard-self-test",
+            "clock_period_ns": 40.0,
+            "setup_slack_ns": {"max_ss": 1.0},
+            "hold_slack_ns": {"max_tt": 0.1},
+            "drc_violations": {"magic": 0, "klayout": 0},
+            "lvs_match": true,
+            "lvs_error_count": 0,
+            "antenna_nets": 0,
+            "antenna_pins": 0,
+            "slew_violations": {"max_ss": 0},
+            "cap_violations": {"max_ss": 0},
+            "ir_drop_worst_mv": 1.0,
+            "ir_drop_limit_mv": 50.0,
+            "power_mw": 10.0,
+            "power_limit_mw": null,
+            "pad_ring_present": true,
+            "esd_present": true,
+            "seal_ring_present": true,
+            "notes": ["Synthetic CI fixture only; not evidence for any design."]
+          }
+          JSON
+          python3 scripts/signoff/signoff_checklist.py \
+            "$RUNNER_TEMP/synthetic_all_pass.json" | tee synthetic.out
+          grep -q "OVERALL: ALL CHECKED GATES PASS" synthetic.out
+
+      - name: Synthetic missing-evidence metrics must FAIL (missing is never a skip)
+        run: |
+          python3 - <<'PY'
+          import json, os
+          p = os.path.join(os.environ["RUNNER_TEMP"], "synthetic_all_pass.json")
+          m = json.load(open(p))
+          m["cap_violations"] = None
+          m["pad_ring_present"] = None
+          json.dump(m, open(os.path.join(os.environ["RUNNER_TEMP"], "synthetic_missing.json"), "w"))
+          PY
+          set +e
+          python3 scripts/signoff/signoff_checklist.py \
+            "$RUNNER_TEMP/synthetic_missing.json" | tee missing.out
+          code=${PIPESTATUS[0]}
+          set -e
+          echo "exit code: $code (expected 1)"
+          test "$code" -eq 1
+          grep -q "OVERALL: NOT FAB-READY" missing.out
+
+      - name: Gate any real run metrics committed as scripts/signoff/metrics_*.json
+        run: |
+          # Convention: example_*.json is a known-failing example (guarded
+          # above). A metrics_*.json file is a claim about a real run and
+          # must pass every checked gate, or the PR fails. No such file
+          # exists yet; adding one is how a future signoff claim gets gated.
+          shopt -s nullglob
+          files=(scripts/signoff/metrics_*.json)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No scripts/signoff/metrics_*.json committed yet; nothing to gate."
+            exit 0
+          fi
+          for f in "${files[@]}"; do
+            echo "=== $f ==="
+            python3 scripts/signoff/signoff_checklist.py "$f"
+          done
+
+  host-interface-sim:
+    name: Host-interface skeleton simulation
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+
+      - name: Host-interface RTL and testbench must be present (no silent skip)
+        run: |
+          test -f rtl/host_if/lr_host_if_skeleton.v
+          test -f tb/host_if/tb_lr_host_if_skeleton.v
+
+      - name: Install iverilog
+        run: sudo apt-get update && sudo apt-get install -y iverilog
+
+      - name: Run host-interface testbench
+        run: |
+          iverilog -g2012 -Wall -s tb_lr_host_if_skeleton \
+            -o "$RUNNER_TEMP/tb_host_if.vvp" \
+            rtl/host_if/lr_host_if_skeleton.v \
+            tb/host_if/tb_lr_host_if_skeleton.v
+          # The testbench ends with $finish, so vvp exits 0 even on FAIL.
+          # The PASS/FAIL lines are therefore the gate, not the exit code.
+          timeout 60 vvp "$RUNNER_TEMP/tb_host_if.vvp" | tee host_if_sim.out
+          grep -qE "^PASS tb_lr_host_if_skeleton: [0-9]+ checks, 0 errors" host_if_sim.out
+          if grep -qE "^FAIL" host_if_sim.out; then
+            echo "::error::Host-interface testbench reported FAIL lines."
+            exit 1
+          fi
+          echo "OK: host-interface skeleton simulation passed."
+
+  rtl-lint:
+    name: RTL lint (host-interface skeleton)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+
+      - name: Install verilator and iverilog
+        run: sudo apt-get update && sudo apt-get install -y verilator iverilog
+
+      - name: Verilator lint, host-interface RTL
+        run: |
+          verilator --version
+          # Scope: the fab-ready host-interface RTL. The Tiny Tapeout tile
+          # RTL in src/ stays covered by the existing test/gds workflows.
+          # -Wno-fatal keeps benign skeleton warnings (e.g. intentionally
+          # unconnected status inputs) visible in the log without failing
+          # the build; the serious warning classes below DO fail it.
+          # Tighten this to plain -Wall once the skeleton is integrated
+          # and its waivers are recorded (programme G-08 gate 3).
+          set +e
+          verilator --lint-only -Wall -Wno-fatal \
+            --top-module lr_host_if_skeleton \
+            rtl/host_if/lr_host_if_skeleton.v 2>&1 | tee lint.out
+          code=${PIPESTATUS[0]}
+          set -e
+          echo "verilator exit code: $code"
+          test "$code" -eq 0
+          if grep -qE "%Error|%Warning-(WIDTH|CASEINCOMPLETE|CASEX|LATCH|MULTIDRIVEN|BLKSEQ|COMBDLY|UNOPTFLAT|PINMISSING)" lint.out; then
+            echo "::error::Serious lint warnings found (see lint.out above)."
+            exit 1
+          fi
+          echo "OK: no serious lint warnings. Full warning log is above."
+
+      - name: Icarus compile check, host-interface RTL + testbench
+        run: |
+          iverilog -g2012 -Wall -tnull -s tb_lr_host_if_skeleton \
+            rtl/host_if/lr_host_if_skeleton.v \
+            tb/host_if/tb_lr_host_if_skeleton.v
+          echo "OK: iverilog compile check passed."

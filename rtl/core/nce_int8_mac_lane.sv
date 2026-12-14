@@ -24,10 +24,14 @@
 //
 // Pipeline:
 //   Stage 1: INT8 DOT4 and exact INT18-to-FP32 conversion
-//   Stage 2: IEEE-754 FP32 accumulation
+//   Stage 2: IEEE-754 FP32 accumulation (two-stage pipelined add,
+//            Phase C step 3; see docs/phasec_accumulator_pipeline_contract.md)
 //
 // Throughput:
-//   One accepted DOT4 operation per clock after pipeline fill.
+//   One accepted DOT4 operation per two clocks sustained. The DOT4 stage
+//   holds its value while the accumulator add is in flight, and
+//   accumulator_update_o pulses in the first cycle the new committed
+//   accumulator value is visible (3 edges after input acceptance).
 //
 // Clear behavior:
 //   clear_i flushes the pipeline, accumulator, valid state and status flags.
@@ -63,6 +67,7 @@ module nce_int8_mac_lane (
     logic accumulator_ready;
     logic stage_push;
     logic stage_pop;
+    logic update_pending_q;
 
     nce_int8_dot4 u_dot4 (
         .lhs_i (lhs_i),
@@ -117,15 +122,21 @@ module nce_int8_mac_lane (
         if (!rst_ni) begin
             stage_valid_q       <= 1'b0;
             stage_fp32_q        <= 32'h0000_0000;
+            update_pending_q    <= 1'b0;
             accumulator_update_o <= 1'b0;
         end
         else if (clear_i) begin
             stage_valid_q       <= 1'b0;
             stage_fp32_q        <= 32'h0000_0000;
+            update_pending_q    <= 1'b0;
             accumulator_update_o <= 1'b0;
         end
         else begin
-            accumulator_update_o <= stage_pop;
+            // stage_pop accepts into the accumulator; the result commits
+            // one cycle later and is visible the cycle after that, which
+            // is when accumulator_update_o pulses.
+            update_pending_q     <= stage_pop;
+            accumulator_update_o <= update_pending_q;
 
             case ({stage_push, stage_pop})
                 2'b10: begin

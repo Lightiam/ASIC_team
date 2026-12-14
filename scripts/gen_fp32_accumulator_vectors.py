@@ -96,6 +96,10 @@ def main() -> None:
     accumulator = 0x00000000
     accumulator_valid = 0
 
+    # Phase C step 3: two-stage pipelined add. pipe_pending holds the
+    # accepted add's (result, flags) until it commits next cycle.
+    pipe_pending = None
+
     sticky_invalid = 0
     sticky_overflow = 0
     sticky_underflow = 0
@@ -103,33 +107,42 @@ def main() -> None:
 
     with output_path.open("w", encoding="ascii") as vector_file:
         for clear, valid, addend in cycles:
-            ready = int(not clear)
+            ready = int(not clear and pipe_pending is None)
 
             if clear:
                 accumulator = 0x00000000
                 accumulator_valid = 0
+                pipe_pending = None
 
                 sticky_invalid = 0
                 sticky_overflow = 0
                 sticky_underflow = 0
                 sticky_inexact = 0
 
-            elif valid and ready:
-                (
-                    result,
-                    invalid,
-                    overflow,
-                    underflow,
-                    inexact,
-                ) = resolve(accumulator, addend)
+            else:
+                # Stage 2 commit of the previously accepted add.
+                if pipe_pending is not None:
+                    (
+                        result,
+                        invalid,
+                        overflow,
+                        underflow,
+                        inexact,
+                    ) = pipe_pending
 
-                accumulator = result
-                accumulator_valid = 1
+                    accumulator = result
+                    accumulator_valid = 1
 
-                sticky_invalid |= invalid
-                sticky_overflow |= overflow
-                sticky_underflow |= underflow
-                sticky_inexact |= inexact
+                    sticky_invalid |= invalid
+                    sticky_overflow |= overflow
+                    sticky_underflow |= underflow
+                    sticky_inexact |= inexact
+
+                    pipe_pending = None
+
+                # Stage 1 accept; result commits next cycle.
+                if valid and ready:
+                    pipe_pending = resolve(accumulator, addend)
 
             vector_file.write(
                 f"{clear:01x} "

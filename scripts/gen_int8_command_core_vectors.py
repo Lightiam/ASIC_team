@@ -313,6 +313,10 @@ def main() -> None:
     stage_valid = 0
     stage_values = [0] * LANE_COUNT
 
+    # Phase C step 3 pipelined accumulator state (all lanes lockstep).
+    pipe_pending = None
+    update_pending = 0
+
     accumulators = [0] * LANE_COUNT
     accumulator_valid = 0
 
@@ -375,6 +379,7 @@ def main() -> None:
                 operand_valid
                 and not register_clear
                 and not accumulator_clear
+                and (not stage_valid or pipe_pending is None)
             )
 
             flush = int(
@@ -399,10 +404,15 @@ def main() -> None:
 
             old_stage_valid = stage_valid
             old_stage_values = list(stage_values)
+            stage_pop = int(
+                old_stage_valid and pipe_pending is None
+            )
 
             if accumulator_clear:
                 stage_valid = 0
                 stage_values = [0] * LANE_COUNT
+                pipe_pending = None
+                update_pending = 0
 
                 accumulators = [0] * LANE_COUNT
                 accumulator_valid = 0
@@ -414,9 +424,10 @@ def main() -> None:
 
                 accumulator_update = 0
             else:
-                accumulator_update = old_stage_valid
+                accumulator_update = update_pending
+                update_pending = stage_pop
 
-                if old_stage_valid:
+                if pipe_pending is not None:
                     for lane in range(LANE_COUNT):
                         (
                             result,
@@ -424,10 +435,7 @@ def main() -> None:
                             overflow,
                             underflow,
                             inexact,
-                        ) = resolve(
-                            accumulators[lane],
-                            old_stage_values[lane],
-                        )
+                        ) = pipe_pending[lane]
 
                         accumulators[lane] = result
                         accumulator_valid = 1
@@ -436,6 +444,17 @@ def main() -> None:
                         lane_overflow[lane] |= overflow
                         lane_underflow[lane] |= underflow
                         lane_inexact[lane] |= inexact
+
+                    pipe_pending = None
+
+                if stage_pop:
+                    pipe_pending = [
+                        resolve(
+                            accumulators[lane],
+                            old_stage_values[lane],
+                        )
+                        for lane in range(LANE_COUNT)
+                    ]
 
                 if execute_issue:
                     vector_words = unpack_lanes(vector_operand)
@@ -452,9 +471,10 @@ def main() -> None:
                     ]
 
                     stage_valid = 1
-                else:
+                elif stage_pop:
                     stage_valid = 0
                     stage_values = [0] * LANE_COUNT
+                # else: stage held while accumulator is busy
 
             vector_valid_mask = commit_write(
                 vector_registers,

@@ -106,6 +106,10 @@ def main() -> None:
     stage_valid = 0
     stage_fp32 = 0
 
+    # Phase C step 3 pipelined accumulator state.
+    pipe_pending = None
+    update_pending = 0
+
     accumulator = 0x00000000
     accumulator_valid = 0
 
@@ -116,14 +120,21 @@ def main() -> None:
 
     with output_path.open("w", encoding="ascii") as vector_file:
         for clear, valid, lhs, rhs in cycles:
-            ready = int(not clear)
+            acc_ready = pipe_pending is None
+            ready = int(
+                not clear
+                and (not stage_valid or acc_ready)
+            )
 
             old_stage_valid = stage_valid
             old_stage_fp32 = stage_fp32
+            stage_pop = int(old_stage_valid and acc_ready)
 
             if clear:
                 stage_valid = 0
                 stage_fp32 = 0
+                pipe_pending = None
+                update_pending = 0
 
                 accumulator = 0x00000000
                 accumulator_valid = 0
@@ -135,19 +146,17 @@ def main() -> None:
 
                 accumulator_update = 0
             else:
-                accumulator_update = old_stage_valid
+                accumulator_update = update_pending
+                update_pending = stage_pop
 
-                if old_stage_valid:
+                if pipe_pending is not None:
                     (
                         result,
                         invalid,
                         overflow,
                         underflow,
                         inexact,
-                    ) = resolve(
-                        accumulator,
-                        old_stage_fp32,
-                    )
+                    ) = pipe_pending
 
                     accumulator = result
                     accumulator_valid = 1
@@ -157,16 +166,24 @@ def main() -> None:
                     sticky_underflow |= underflow
                     sticky_inexact |= inexact
 
+                    pipe_pending = None
+
+                if stage_pop:
+                    pipe_pending = resolve(
+                        accumulator,
+                        old_stage_fp32,
+                    )
+
                 if valid and ready:
                     integer_result = dot4(lhs, rhs)
                     stage_fp32 = integer_to_fp32_bits(
                         integer_result
                     )
                     stage_valid = 1
-                else:
-                    # The old stage entry is consumed every non-clear cycle.
+                elif stage_pop:
                     stage_fp32 = 0
                     stage_valid = 0
+                # else: stage entry held while accumulator is busy
 
             vector_file.write(
                 f"{clear:01x} "

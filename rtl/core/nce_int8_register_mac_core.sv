@@ -30,7 +30,15 @@
 // Same-cycle register write and execution are supported through register-file
 // write-through forwarding.
 //
-// Register clearing and accumulator clearing are independent.
+// Phase C step 4: operands are captured into a one-entry elastic operand
+// stage on exec acceptance and drive the SIMD MAC the following cycle,
+// breaking the regfile-read/bypass -> DOT4/convert combinational path.
+// See docs/phasec_operand_pipeline_contract.md. Exec-accept to
+// accumulator-visible latency is 4 edges; sustained throughput is
+// unchanged (accumulator accepts one dependent accumulation per 2 cycles).
+//
+// Register clearing and accumulator clearing are independent; either
+// flushes a captured operand not yet consumed by the SIMD stage.
 // -----------------------------------------------------------------------------
 
 module nce_int8_register_mac_core (
@@ -109,6 +117,14 @@ module nce_int8_register_mac_core (
     logic simd_ready;
     logic simd_valid;
 
+    // Phase C step 4 operand stage.
+    logic [255:0] operand_vector_q;
+    logic [255:0] operand_matrix_q;
+    logic         operand_stage_valid_q;
+
+    logic operand_push;
+    logic operand_pop;
+
     nce_register_banks u_register_banks (
         .clk_i                       (clk_i),
         .rst_ni                      (rst_ni),
@@ -148,15 +164,50 @@ module nce_int8_register_mac_core (
         vector_operand_valid &&
         matrix_operand_valid;
 
+    // Accept when the operand stage is empty or drains this edge.
     assign exec_ready_o =
-        simd_ready &&
         operand_valid_o &&
+        !register_clear_i &&
+        !accumulator_clear_i &&
+        (!operand_stage_valid_q || simd_ready);
+
+    assign operand_push =
+        exec_valid_i &&
+        exec_ready_o;
+
+    assign simd_valid =
+        operand_stage_valid_q &&
         !register_clear_i &&
         !accumulator_clear_i;
 
-    assign simd_valid =
-        exec_valid_i &&
-        exec_ready_o;
+    assign operand_pop =
+        simd_valid &&
+        simd_ready;
+
+    always_ff @(posedge clk_i or negedge rst_ni) begin
+        if (!rst_ni) begin
+            operand_stage_valid_q <= 1'b0;
+            operand_vector_q      <= 256'b0;
+            operand_matrix_q      <= 256'b0;
+        end
+        else if (register_clear_i || accumulator_clear_i) begin
+            operand_stage_valid_q <= 1'b0;
+            operand_vector_q      <= 256'b0;
+            operand_matrix_q      <= 256'b0;
+        end
+        else if (operand_push) begin
+            // Capture, including same-cycle write-through forwarding.
+            // Also the refill case: pop and push on the same edge.
+            operand_stage_valid_q <= 1'b1;
+            operand_vector_q      <= vector_operand;
+            operand_matrix_q      <= matrix_operand;
+        end
+        else if (operand_pop) begin
+            operand_stage_valid_q <= 1'b0;
+            operand_vector_q      <= 256'b0;
+            operand_matrix_q      <= 256'b0;
+        end
+    end
 
     // Invalid-source execution requests are reported but not accepted.
     assign operand_error_o =
@@ -172,8 +223,8 @@ module nce_int8_register_mac_core (
         .in_valid_i           (simd_valid),
         .in_ready_o           (simd_ready),
 
-        .lhs_i                (vector_operand),
-        .rhs_i                (matrix_operand),
+        .lhs_i                (operand_vector_q),
+        .rhs_i                (operand_matrix_q),
 
         .accumulator_o        (accumulator_o),
         .accumulator_valid_o  (accumulator_valid_o),

@@ -20,6 +20,10 @@ echo "===== AXI CSR backend simulation ====="
 vvp build/tb_nce_axi_csr_backend.vvp \
     | tee reports/tb_nce_axi_csr_backend.log
 
+if [ "${SKIP_LINT_SYNTH:-0}" = "1" ]; then
+    echo "===== Skipping Verilator/Yosys (SKIP_LINT_SYNTH=1, simulation-only CI) ====="
+else
+
 echo "===== Verilator lint ====="
 verilator \
     --lint-only \
@@ -38,5 +42,7 @@ yosys -q -p "
     check -assert;
     stat;
 " | tee reports/yosys_nce_axi_csr_backend.log
+
+fi
 
 echo "===== All AXI CSR backend checks completed ====="

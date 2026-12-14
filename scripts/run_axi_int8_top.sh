@@ -50,6 +50,10 @@ echo "===== Complete AXI-controlled NCE simulation ====="
 vvp build/tb_nce_axi_int8_top.vvp \
     | tee reports/tb_nce_axi_int8_top.log
 
+if [ "${SKIP_LINT_SYNTH:-0}" = "1" ]; then
+    echo "===== Skipping Verilator/Yosys (SKIP_LINT_SYNTH=1, simulation-only CI) ====="
+else
+
 echo "===== Verilator full-top lint ====="
 verilator \
     --lint-only \
@@ -70,5 +74,7 @@ yosys -q -p "
     check -assert;
     stat;
 " | tee reports/yosys_nce_axi_int8_top.log
+
+fi
 
 echo "===== All complete AXI NCE top-level checks completed ====="

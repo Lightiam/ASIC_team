@@ -392,6 +392,11 @@ def main() -> None:
     stage_valid = 0
     stage_values = [0] * LANE_COUNT
 
+    # Phase C step 4 operand stage state.
+    operand_stage_valid = 0
+    operand_stage_vector = 0
+    operand_stage_matrix = 0
+
     # Phase C step 3 pipelined accumulator state (all lanes lockstep).
     pipe_pending = None
     update_pending = 0
@@ -460,9 +465,18 @@ def main() -> None:
                 and (not stage_valid or pipe_pending is None)
             )
 
+            # Phase C step 4: exec fills the operand stage; it may
+            # refill on the edge the stage drains into the SIMD MAC.
             exec_ready = int(
-                simd_ready
-                and operand_valid
+                operand_valid
+                and not register_clear
+                and not accumulator_clear
+                and (not operand_stage_valid or simd_ready)
+            )
+
+            operand_pop = int(
+                operand_stage_valid
+                and simd_ready
                 and not register_clear
                 and not accumulator_clear
             )
@@ -485,6 +499,9 @@ def main() -> None:
             )
 
             if accumulator_clear:
+                operand_stage_valid = 0
+                operand_stage_vector = 0
+                operand_stage_matrix = 0
                 stage_valid = 0
                 stage_values = [0] * LANE_COUNT
                 pipe_pending = None
@@ -532,13 +549,13 @@ def main() -> None:
                         for lane in range(LANE_COUNT)
                     ]
 
-                if transaction_accepted:
+                if operand_pop:
                     vector_words = unpack_lanes(
-                        vector_operand
+                        operand_stage_vector
                     )
 
                     matrix_words = unpack_lanes(
-                        matrix_operand
+                        operand_stage_matrix
                     )
 
                     stage_values = [
@@ -556,6 +573,20 @@ def main() -> None:
                     stage_values = [0] * LANE_COUNT
                     stage_valid = 0
                 # else: stage held while accumulator is busy
+
+            # Phase C step 4 operand stage next state.
+            if register_clear or accumulator_clear:
+                operand_stage_valid = 0
+                operand_stage_vector = 0
+                operand_stage_matrix = 0
+            elif transaction_accepted:
+                operand_stage_valid = 1
+                operand_stage_vector = vector_operand
+                operand_stage_matrix = matrix_operand
+            elif operand_pop:
+                operand_stage_valid = 0
+                operand_stage_vector = 0
+                operand_stage_matrix = 0
 
             vector_valid_mask = commit_write(
                 vector_registers,

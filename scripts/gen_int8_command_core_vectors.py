@@ -313,6 +313,11 @@ def main() -> None:
     stage_valid = 0
     stage_values = [0] * LANE_COUNT
 
+    # Phase C step 4 operand stage state.
+    operand_stage_valid = 0
+    operand_stage_vector = 0
+    operand_stage_matrix = 0
+
     # Phase C step 3 pipelined accumulator state (all lanes lockstep).
     pipe_pending = None
     update_pending = 0
@@ -375,11 +380,24 @@ def main() -> None:
                 and matrix_operand_valid
             )
 
+            simd_ready = int(
+                not accumulator_clear
+                and (not stage_valid or pipe_pending is None)
+            )
+
+            # Phase C step 4 operand stage (see register-core model).
             execution_ready = int(
                 operand_valid
                 and not register_clear
                 and not accumulator_clear
-                and (not stage_valid or pipe_pending is None)
+                and (not operand_stage_valid or simd_ready)
+            )
+
+            operand_pop = int(
+                operand_stage_valid
+                and simd_ready
+                and not register_clear
+                and not accumulator_clear
             )
 
             flush = int(
@@ -409,6 +427,9 @@ def main() -> None:
             )
 
             if accumulator_clear:
+                operand_stage_valid = 0
+                operand_stage_vector = 0
+                operand_stage_matrix = 0
                 stage_valid = 0
                 stage_values = [0] * LANE_COUNT
                 pipe_pending = None
@@ -456,9 +477,9 @@ def main() -> None:
                         for lane in range(LANE_COUNT)
                     ]
 
-                if execute_issue:
-                    vector_words = unpack_lanes(vector_operand)
-                    matrix_words = unpack_lanes(matrix_operand)
+                if operand_pop:
+                    vector_words = unpack_lanes(operand_stage_vector)
+                    matrix_words = unpack_lanes(operand_stage_matrix)
 
                     stage_values = [
                         integer_to_fp32_bits(
@@ -475,6 +496,20 @@ def main() -> None:
                     stage_valid = 0
                     stage_values = [0] * LANE_COUNT
                 # else: stage held while accumulator is busy
+
+            # Phase C step 4 operand stage next state.
+            if register_clear or accumulator_clear:
+                operand_stage_valid = 0
+                operand_stage_vector = 0
+                operand_stage_matrix = 0
+            elif execute_issue:
+                operand_stage_valid = 1
+                operand_stage_vector = vector_operand
+                operand_stage_matrix = matrix_operand
+            elif operand_pop:
+                operand_stage_valid = 0
+                operand_stage_vector = 0
+                operand_stage_matrix = 0
 
             vector_valid_mask = commit_write(
                 vector_registers,

@@ -3,7 +3,7 @@
   "//clock": "40 ns (25 MHz) starting point. The previous 20 ns target was unproven with the linter off; the Tiny Tapeout sibling block needed 35 ns on the same PDK/library. Tighten only from STA evidence, never by assertion.",
   "//files": "VERILOG_FILES is the exact 20-module dependency closure of nce_axi_int8_top, computed from instantiations. The behavioural SerDes stub (rtl/link/nce_serdes_200g_stub.sv) is deliberately absent and CI enforces its exclusion. Do not add unused RTL here: synthesis of dead modules hides linter findings and inflates runtime.",
   "//floorplan": "Regfile (16x256b x2 banks) maps to flops, no SRAM macro. Fallback rerun Dec 13 (Bola approved stop of local2): 15% core util / 25% placement density / GRT_ADJUSTMENT 0.4 (was 20/30/default 0.3 in local2, which still ended detailed-routing iteration 1 at ~20,314 violations, mostly met1 spacing/shorts from flop regfile, despite WNS +0.055 ns at 40 ns and GRT in 38s). Larger die + spread placement + reserved routing capacity.",
-  "//sdc": "Both PNR and SIGNOFF set explicitly, modelled on flow/nce_core_cluster/cluster.sdc. Block-level I/O delays (10% of period), no false paths.",
+  "//sdc": "Both PNR and SIGNOFF set explicitly to int8.sdc, modelled on flow/nce_core_cluster/cluster.sdc. Block-level I/O delays (10% of period), no false paths. A separate PNR SDC with PDK design rules was tried Dec 14 2026 and reverted: see //holdslew.",
   "CLOCK_PERIOD": 40.0,
   "CLOCK_PORT": "clk_i",
   "DESIGN_NAME": "nce_axi_int8_top",
@@ -19,7 +19,10 @@
   "RSZ_CORNERS": [
     "nom_tt_025C_1v80",
     "nom_ss_100C_1v60",
-    "nom_ff_n40C_1v95"
+    "nom_ff_n40C_1v95",
+    "max_ss_100C_1v60",
+    "max_tt_025C_1v80",
+    "max_ff_n40C_1v95"
   ],
   "RUN_KLAYOUT_DRC": true,
   "RUN_LINTER": true,
@@ -48,5 +51,6 @@
     "dir::../../rtl/memory/nce_regfile_16x256.sv",
     "dir::../../rtl/memory/nce_register_banks.sv",
     "dir::../../rtl/top/nce_axi_int8_top.sv"
-  ]
+  ],
+  "//holdslew": "Phase C hold/slew repair Dec 14 2026, vs phasec4 (setup max_ss +4.211, hold -0.085/20 endpoints, slew 5987 max_ss, cap 327, antenna 1/1, DRC/LVS clean): (1) RSZ_CORNERS +max_ss/max_tt/max_ff: holdslew1 metrics identical to phasec4, kept as the only functional change; (2) post-GRT design repair alone: no-op at tt liberty limits, stopped; (3) full PDK design rules in PNR SDC (max_transition 0.75/max_capacitance 0.2/max_fanout 10, omitted from int8.sdc) + post-GRT design repair: antenna GRT crash GRT-0183; (4) full design rules alone: slew 1162, cap 140, antenna 0, but setup -1.874 and hold -0.833/465; (5) +post-GRT resizer timing: setup -1.620, hold -0.661/278, slew 1344; (6) fanout-only: setup -4.679, hold -0.840/378, slew 17052. Design-rule buffering trades slew for setup/hold at this density; reverted to phasec4 config + RSZ_CORNERS. Signoff SDC never weakened. Full signoff NOT claimed: hold/slew remain as phasec4."
 }

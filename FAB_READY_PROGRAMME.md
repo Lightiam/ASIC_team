@@ -1,0 +1,615 @@
+# LightRail Full Photonic Accelerator — Fab-Ready Programme
+
+**Date:** 14 December 2026
+**Scope chosen by Bola Olatunji, 14 December 2026:** the full photonic
+accelerator, end to end — not only the Tiny Tapeout tile and not only the
+standalone int8 die.
+**Repository:** https://github.com/Lightiam/ASIC_team (public)
+**Status: NOT fab-ready.** This document is the gap register, gate list, and
+sequenced roadmap to get there. It does not upgrade any claim.
+
+> **Claim discipline.** Three different things exist today and must never be
+> blurred into one another, in this document or in any pitch, grant, partner
+> pack, or customer conversation derived from it:
+>
+> 1. a submission-ready Tiny Tapeout tile;
+> 2. a standalone int8 accelerator die with a produced GDS that now closes
+>    25 MHz setup timing, with hold/slew repairs still open;
+> 3. the full photonic product, which is **not fab-ready**.
+>
+> A claim moves up only when its gate evidence (Section 3) is produced,
+> archived with hashes (G-09), and signed off by Bola. Progress on (1) or (2)
+> is evidence of engineering capability; it is not evidence that (3) can be
+> fabricated, packaged, or sold.
+
+---
+
+## 1. Where things actually stand (14 Dec 2026)
+
+| # | Artefact | Verified state | What it is **not** |
+|---|---|---|---|
+| 1 | Tiny Tapeout `tt_um_nce_neural_engine` | **Submission-ready.** INT8 DOT4, 3×2 tiles, SkyWater SKY130, 28.57 MHz / 35 ns. Main `gds` CI succeeded 13 Nov 2026 (precheck, gate-level test, `tt_submission` artifacts). Chip viewer live. | Not the full accelerator. The larger RTL is not in the Tiny Tapeout build; the SIMD8/regfile variant was 9–10× over the tile budget and was retired. |
+| 2 | Standalone int8 accelerator die (Phase C step 4, "phasec4") | **GDS produced** (230 MB, LibreLane on Bola's Mac, local3 config). Bit-exact simulation PASS at all levels (register MAC core 20,011 cycles; command core 15,012; AXI top 66 checks). **25 MHz setup timing closes at 40 ns on all corners — worst slack +4.211 ns (max_ss)**, nom_ss +4.850 ns, min_ss +5.464 ns, nom_tt +21.471 ns, max_ff +23.568 ns; setup WNS 0 on every corner. Magic DRC 0, KLayout DRC 0, Netgen LVS "Circuits match uniquely", LVS error count 0. Antenna 1 net / 1 pin. IR drop worst 0.44 mV (VGND) / 0.43 mV (VPWR, nom_tt). Power 34.2 mW. Die 5.448 mm². SRAM macros were **not** needed for 25 MHz closure. Draft PR #9 (step 3, accumulator pipeline) and draft PR #10 (step 4, one-entry elastic operand stage, commit `3896515`) — **nothing merged**; PR #8 config reverted to local3, also unmerged. | **Not full signoff.** I/O hold violations remain (worst −0.085 ns max_tt, −0.070 ns max_ff; register-to-register hold is positive on every corner, worst +0.094 ns). Slew violations 5,987 (max_ss); capacitance violations present on ss/tt corners. LibreLane exited with code 2 on the deferred hold checker only. A hold/slew repair iteration approved by Bola on 14 Dec is running separately on the Mac — this programme does not touch that hardening work, and its results are not yet reported. Not a Tiny Tapeout submission. No pad ring / ESD. |
+| 3 | Full photonic accelerator (product) | Architecture intent defined: photonic route TFLN/PPLN via CCRAFT (Neuchâtel, under NDA, 2027 foundry kit in hand); die target 3 × 8 mm; PCIe Gen5 x16 carrier; lot of five packaged end-to-end optical links as the first packaged objective; 21 March 2027 MPW slot as the target slot. LightRail is accepted to the NVIDIA Inception program (distribution channel for LightOS). | **NOT fab-ready.** SerDes is a behavioural stub with no analog PHY/driver — a ~6,000× bandwidth gap against the product requirement. Photonics are analytic models with no hardware I/O; **no validated 400G PAM4**. No pad ring, no ESD, no seal ring. PCB is a skeleton (0 components; Megtron-7 material is a fab blocker). No packaging/fibre-attach partner secured. No GDS/sign-off package committed for the full product. |
+
+**Superseded note:** the host-interface/SRAM note prepared for John Davis on
+14 Dec 2026 describes the int8 die at its 13 Dec state (setup failing slow
+corners, worst −4.34 ns, closing near 22.5 MHz). Phase C step 4 later that
+day superseded that timing picture with the +4.211 ns all-corner setup
+closure above. Anyone reusing the John Davis note must update that paragraph
+first, or the bounded claim will be understated in one place and — worse —
+at risk of being overstated elsewhere.
+
+**External commitments that bound this programme** (context, not evidence of
+readiness): DOE SBIR/STTR Topic 2 pitch carries only the bounded int8 claim
+above; LOIs totalling $1.4 billion are on the verge of execution and none is
+confirmed signed; no patent numbers or formal freedom-to-operate opinion are
+claimed (IP position stated as trade secret, TRL 4, in Innovate Bay IB-03).
+
+---
+
+## 2. Owners
+
+Roles are named where a person is already known; otherwise the owner is a
+role to be filled, not an invented name. One owner per gap; Bola owns every
+decision gate in Section 5.
+
+| Owner | Role in this programme |
+|---|---|
+| **Bola Olatunji** | Founder & CEO; final decision on every gate; merge decisions (PRs #8/#9/#10); budget authority; PI on the DOE Topic 2 pitch. |
+| **Avi Sabuski** | CTO. System/digital architecture authority; host-interface and SerDes make-vs-license technical recommendation. |
+| **Avery Lu** | COO. Operations, supply chain, partner/slot logistics, programme tracking against these gates. |
+| **CCRAFT — Hamed Sattari / Andreas Voelker** | TFLN/PPLN photonics foundry partner (under NDA). Stock dies, foundry kit, measurement route. |
+| **MICROIP** | ASIC/foundry partner (Hsinchu; SkyWater 130 nm route). Candidate route for SerDes/PHY and digital fabrication — scope not yet agreed. |
+| **John Davis** | Advisor **candidate** ($1,000/hr; **no role agreed**). System-level architecture review alongside photonics: die size, packaging, manufacturability, host CPU interface. NDA first, then spec/deck/roadmap for him to scope and price. His 8 Dec warning frames this programme: the card schematic and system diagram read as unrelated with no host CPU interface tying them together, and a March 2027 tape-out means technology and foundry must be fixed **this quarter**. |
+| **Packaging / fibre-attach partner — TBD** | Not yet secured. Urgently needed for five packaged optical links. Profile to be defined at Gate D-03. |
+| ASIC / physical-design lead — role TBD | Digital core signoff, pad ring/ESD/seal ring, GDS archival. (Mac hardening currently run under Bola's direction.) |
+| Verification lead — role TBD | Verification plan, coverage, CI gates. |
+| Photonics lead — role TBD | CCRAFT interface, photonic design/measurement, PAM4 validation plan. |
+| PCB / carrier lead — role TBD | PCIe Gen5 x16 carrier board. |
+| Firmware / driver lead — role TBD | Host firmware, driver, LightOS integration surface. |
+
+---
+
+## 3. Gap register
+
+Reading guide: **Current state** is evidence, not aspiration. **Gap** is what
+separates that state from fab-ready for the *full product*. **Gate / exit
+criteria** is the evidence that must exist — archived per G-09 — before the
+gap can be called closed. A gap is not closed by a meeting, a draft, an
+unsigned LOI, or a partner's marketing material.
+
+### G-01 — Digital core signoff (standalone int8 die → product digital core)
+
+- **Current state:** phasec4 GDS as in §1 row 2. Setup closed all corners at
+  25 MHz; DRC/LVS clean; antenna 1 net / 1 pin; IR drop and power reported.
+  Hold/slew repair iteration running separately on the Mac (not touched by
+  this programme). PRs #9/#10 draft, PR #8 unmerged; merge decision is
+  Bola's.
+- **Gap:** (a) I/O hold −0.085 ns worst and 5,987 slew violations (max_ss),
+  plus capacitance violations on ss/tt, mean this is not yet full signoff
+  even for the standalone die. (b) The product digital core is not the
+  standalone die: it must integrate the host interface (G-03), SerDes/PHY
+  (G-04), photonic control, clocking/reset, DFT, and pad ring (G-02) at the
+  product die size (3 × 8 mm target) — a new floorplan and a new signoff,
+  not a re-label of phasec4. (c) Clocking strategy for the product (PLL vs.
+  external clock, clock domains, CDC) is not yet defined; the int8 core's
+  25 MHz closure says nothing about product clock rates. (d) Power integrity
+  beyond a single-corner IR-drop number (EM, power grid for the product
+  floorplan, decoupling) is not yet done.
+- **Owner:** ASIC / physical-design lead (role TBD), under Avi Sabuski (CTO);
+  Bola owns merge decisions.
+- **Gate / exit criteria:**
+  1. Hold/slew repair results reported with the same corner table as
+     phasec4; setup closure protected (worst slack still positive on every
+     corner) — or an explicit, recorded decision by Bola to accept a stated
+     residual.
+  2. Antenna and capacitance violations at zero, or each residual waived in
+     writing with a named risk owner.
+  3. Merge decision on PRs #9/#10 (and disposition of PR #8) taken by Bola;
+     merged state is the only state future claims may cite.
+  4. For the product core: full signoff report set (STA all corners
+     setup+hold, DRC, LVS, antenna, IR drop/EM, power) on the integrated
+     floorplan, archived per G-09.
+- **Depends on:** G-02, G-03, G-04 (integration inputs); G-08 (verification
+  of any RTL change); G-09 (archival).
+
+### G-02 — Pad ring, ESD, seal ring, and die finishing
+
+- **Current state:** none. Neither the standalone int8 die nor the product
+  has a pad ring, ESD protection, or seal ring.
+- **Gap:** Without a pad ring there is no defined way to get signals, power,
+  and ground on/off the die; without ESD structures the die is not
+  manufacturable/handlable as a product; without a seal ring and scribe/
+  dicing rules satisfied, the foundry cannot finish the die. Pad/bump choice
+  (wirebond vs. flip-chip) also drives the packaging partner profile (G-06)
+  and the PCB carrier (G-07), so this gap cannot be closed in isolation.
+  Power/ground pad count and placement must be derived from the product
+  power budget, which does not exist yet for the integrated product.
+- **Owner:** ASIC / physical-design lead (role TBD); Avery Lu (COO) for
+  foundry/packaging interface logistics.
+- **Gate / exit criteria:**
+  1. Pad/bump technology decision recorded (feeds D-02 foundry lock, D-03
+     packaging partner).
+  2. Pad ring implemented with ESD structures from the chosen foundry's
+     qualified library — not hand-drawn substitutes — with ESD/latch-up
+     rules checked by the foundry's deck.
+  3. Seal ring, scribe, alignment/fiducial, and die-size rules pass the
+     foundry's finishing checks; DRC/LVS re-run clean **with** the ring in
+     place.
+  4. Pin/bump map published as a controlled document (it is the contract
+     with G-06 packaging and G-07 PCB).
+- **Depends on:** D-02 (foundry lock — pad/ESD libraries are foundry-specific);
+  G-04 (SerDes/PHY pads are usually hard-macro-defined); G-05 (optical I/O
+  placement constrains die edge usage).
+
+### G-03 — Host CPU interface (MMIO / DMA)
+
+- **Current state:** Proposed pattern documented in the 14 Dec 2026 note for
+  John Davis, based on a studied reference design (RV32I host core + native
+  single-cycle MMIO bus + start/busy/done accelerator handshake + 2-channel
+  DMA with CPU-stall handoff + simple MMIO peripherals, no PLL dependency).
+  It is a **proposal for pressure-testing**, not implemented LightRail RTL.
+  John Davis's original criticism — no host CPU interface tying card and
+  system together — therefore still stands until this is built.
+- **Gap:** (a) No LightRail host core, MMIO fabric, DMA engine, or register
+  map exists in the repo as product RTL. (b) The open architectural question
+  is explicitly undecided: is RV32I + MMIO + CPU-stall DMA sufficient for the
+  first packaged lot of five, or is AXI / PCIe-native DMA required from day
+  one? The PCIe Gen5 x16 carrier (G-07) implies a PCIe endpoint somewhere —
+  on-die, or via a bridge device on the carrier — and that decision changes
+  both the die and the board. (c) Firmware/driver contract (register map,
+  interrupt/completion model, error handling, boot) does not exist.
+  (d) Memory architecture for the product (SRAM macros vs. flop regfile) is
+  open: phasec4 closed timing **without** SRAM macros, so SRAM is no longer
+  a timing-closure necessity for the int8 core, but product buffers may
+  still favour macros on area/power — that is now an optimisation decision,
+  not a rescue plan, and must be argued on product numbers.
+- **Owner:** Avi Sabuski (CTO) for architecture; firmware/driver lead
+  (role TBD) for the software contract; John Davis review if/when engaged.
+- **Gate / exit criteria:**
+  1. Architecture decision recorded by Bola (MMIO/DMA pattern vs. AXI /
+     PCIe-native; PCIe endpoint location) — Gate D-04.
+  2. Register map and programming model published as a controlled document
+     before RTL is written against it.
+  3. Host interface RTL implemented and verified end-to-end in simulation
+     (host → DMA → accelerator → completion), bit-exact against the golden
+     model, under CI (G-08).
+  4. Firmware/driver stub exercised against the simulated register map.
+- **Depends on:** D-04; G-07 (carrier/PCIe topology); G-08.
+
+### G-04 — SerDes / PHY: make vs. license (MICROIP / SkyWater route)
+
+- **Current state:** Behavioural stub only. No analog PHY, no driver, no
+  bandwidth — a ~6,000× gap between the stub and the product requirement.
+  This is the single largest technical gap in the product.
+- **Gap:** A product-rate SerDes/PHY is an analog/mixed-signal hard macro
+  with its own process, voltage, pad, ESD, clocking (PLL/CDR), and
+  qualification requirements. Options are not yet evaluated on evidence:
+  license a qualified PHY (from whom, on what process, at what cost and
+  licence terms — **all unknown, no figures exist yet**), obtain one via the
+  MICROIP / SkyWater route (scope not yet agreed with MICROIP), or design
+  in-house (no analog design capability is currently evidenced in the team
+  record). The PHY choice constrains foundry/process (D-02), pad ring
+  (G-02), package (G-06), carrier signal integrity (G-07), and the photonics
+  interface (G-05: electrical drive into the modulator). Until this gate is
+  decided, the product die cannot be floorplanned for real.
+- **Owner:** Avi Sabuski (CTO) for technical evaluation; Bola for the
+  make-vs-buy decision (D-01); Avery Lu (COO) for partner engagement
+  logistics (MICROIP).
+- **Gate / exit criteria:**
+  1. Written options analysis: for each route — process compatibility with
+     the digital core and with CCRAFT photonics integration, data-rate/PAM4
+     capability **as evidenced by the provider**, licence/NDA terms, cost
+     and schedule **as quoted by the provider** (no internal estimates
+     presented as quotes), and what silicon evidence exists (measured
+     silicon vs. simulation vs. roadmap).
+  2. Bola's decision recorded (D-01) with budget consequence stated (D-05).
+  3. Chosen PHY integrated as a hard macro with its abstract views
+     (LEF/Liberty/GDS), pads, and clocking in the product floorplan; STA/DRC/
+     LVS clean with the macro in place.
+  4. Electrical interface to the photonic modulator defined and simulated
+     end-to-end (driver swing/impedance into the TFLN device model from
+     CCRAFT, G-05).
+- **Depends on:** D-01, D-02, D-05; feeds G-01, G-02, G-05, G-06, G-07.
+
+### G-05 — Photonics: CCRAFT TFLN/PPLN, stock dies, PAM4 measurement
+
+- **Current state:** CCRAFT (Neuchâtel) is the TFLN/PPLN foundry partner
+  under NDA; the confidential Foundry Kit 2027 was received 1–2 Dec 2026.
+  A measurement plan (`docs/CCRAFT_MEASUREMENT_PLAN.md`) and a TFLN reference
+  script (gdsfactory + Luxtelligence lnoi400; `mzm_with_pads` GDS local only,
+  binary uncommitted) were merged in PR #7. Photonics in the product are
+  analytic models with no hardware I/O. **No validated 400G PAM4** — this
+  must be stated wherever the product is described.
+- **Gap:** (a) Stock-die availability, specification, and measurement
+  results are not yet in hand — a chase draft to CCRAFT was prepared 7 Dec
+  and not sent; the stock-lot reply is still awaited. (b) No measured
+  modulator/detector data (bandwidth, Vπ, insertion loss, extinction,
+  linearity) exists in LightRail's record, so the link budget is analytic.
+  (c) The 21 March 2027 MPW slot is a target, not a booked, paid, and
+  confirmed slot with a frozen design. (d) Electrical–optical co-design
+  (driver ↔ modulator, G-04) cannot start in earnest without device models
+  and measured data. (e) Fibre attach / optical I/O approach is undecided
+  and is jointly owned with packaging (G-06).
+- **Owner:** Photonics lead (role TBD) with CCRAFT (Hamed Sattari / Andreas
+  Voelker); Bola owns the CCRAFT relationship decisions; John Davis review
+  of photonics manufacturability if/when engaged.
+- **Gate / exit criteria:**
+  1. CCRAFT stock-die position confirmed in writing (what dies, what spec,
+     what measurement access) — closing the outstanding chase.
+  2. Measurement results on stock dies recorded against the measurement
+     plan, with raw data archived (G-09). Claims after this point may cite
+     measured numbers only, with conditions stated.
+  3. Link budget rebuilt from measured device data; PAM4 claim remains
+     "not validated" until an end-to-end PAM4 measurement at rate exists.
+  4. MPW slot: written confirmation of slot, design-freeze requirements,
+     and cost **as quoted by CCRAFT** before any date is promised externally
+     (D-02/D-05).
+  5. Photonic design for the MPW tape-out passes CCRAFT's design-rule checks
+     with the foundry kit version recorded.
+- **Depends on:** D-02 (foundry lock this quarter), D-03 (packaging/fibre
+  attach), G-04 (driver), D-05 (budget).
+
+### G-06 — Packaging and fibre attach (lot of five)
+
+- **Current state:** No packaging/fibre-attach partner. This is recorded as
+  urgently needed for five packaged end-to-end optical links (the DOE Topic 2
+  objective: packaging/fibre-attach scale-up, lot of five, 4-of-5 first-pass
+  yield target approved by Bola 13 Dec 2026).
+- **Gap:** Everything: partner selection, package technology (driven by
+  G-02 pad/bump choice and G-05 optical I/O), fibre-attach method and
+  alignment tolerances, thermal design, assembly flow, test access (known-
+  good-die strategy before committing photonic dies), yield definition and
+  measurement for the 4-of-5 target, and cost/schedule — **no partner, no
+  quotes, no figures exist yet**. Packaging is on the critical path for the
+  March 2027 MPW objective: a tape-out without a packaging route produces
+  dies that cannot become the lot of five.
+- **Owner:** Avery Lu (COO) for partner search/logistics; packaging partner
+  TBD; John Davis input on partner profile if/when engaged; Bola decides
+  (D-03).
+- **Gate / exit criteria:**
+  1. Partner profile agreed (capabilities: optical fibre attach, die attach
+     technology matching G-02, test) — the question already posed to John
+     Davis.
+  2. Partner selected and engaged under NDA with a written statement of
+     work: package design, assembly flow, fibre attach, test, yield
+     criteria for the lot of five, cost and schedule **as quoted**.
+  3. Package design reviewed against the pin/bump map (G-02), optical I/O
+     (G-05), and carrier footprint (G-07) as one stack-up, not three
+     separate drawings.
+  4. Assembly/test plan for the lot of five with pass/fail criteria defined
+     **before** dies arrive, so the 4-of-5 yield target is measurable.
+- **Depends on:** D-03, D-05; G-02, G-05, G-07.
+
+### G-07 — PCB carrier (PCIe Gen5 x16)
+
+- **Current state:** Skeleton only — 0 components placed; Megtron-7 laminate
+  is a fab blocker. The card schematic was criticised (John Davis, 8 Dec) as
+  unrelated to the system diagram, with no host interface tying them
+  together.
+- **Gap:** (a) No completed schematic: PCIe Gen5 x16 endpoint/bridge
+  (depends on G-03/D-04), power delivery for die + PHY + photonics, clocking,
+  management/control, optical module/fibre egress, and test/debug access are
+  all undefined. (b) No layout, hence no signal-integrity analysis for
+  Gen5-rate lanes or for the SerDes-to-modulator path. (c) Laminate/material
+  choice unresolved (Megtron-7 blocker) — material, stack-up, and fab house
+  must be chosen together. (d) Mechanical/thermal design (card form factor,
+  cooling for the packaged optical links) undefined.
+- **Owner:** PCB / carrier lead (role TBD); Avi Sabuski (CTO) for system
+  architecture consistency with G-03.
+- **Gate / exit criteria:**
+  1. System block diagram and carrier schematic reconciled as one design
+     (the John Davis criticism closed on paper before layout starts).
+  2. Laminate/stack-up/fab-house decision recorded with the Megtron-7
+     blocker explicitly resolved or routed around.
+  3. Layout complete with SI/PI simulation evidence for PCIe Gen5 x16 lanes
+     and high-speed paths; design-rule checks clean.
+  4. Fabrication/assembly quotes obtained (**as quoted**, D-05) before any
+     board date is promised.
+  5. Bring-up plan: power sequencing, clocking, link training, and the
+     optical-link test that defines a working card.
+- **Depends on:** D-04 (PCIe topology), G-02/G-06 (package footprint), G-04
+  (PHY electrical requirements), D-05.
+
+### G-08 — Verification and CI
+
+- **Current state:** Bit-exact simulation against golden models is the
+  established practice and is working: phasec4 passed register-core,
+  command-core, and AXI-top checks; Tiny Tapeout CI (precheck, gate-level
+  test, docs) is green; PR #7 CI succeeded across gds/precheck/gl_test/test/
+  docs. Verilator lint shows only benign warnings on the tile.
+- **Gap:** (a) Verification is unit/block-level and golden-model-based; there
+  is no documented product-level verification plan (host → DMA → accelerator
+  → SerDes → photonics model → completion), no coverage model, and no
+  recorded coverage numbers. (b) Gate-level simulation with timing (SDF) on
+  the product core, CDC/RDC checks for the product clocking scheme (G-01),
+  and formal checks on control handshakes (start/busy/done, DMA stall) are
+  not yet part of the flow. (c) DFT (scan, BIST, test access for packaged
+  parts, G-06) is undefined — a packaged lot of five without a test strategy
+  cannot demonstrate the 4-of-5 yield target. (d) CI does not yet gate on
+  the signoff criteria in G-01 (hold/slew/antenna regressions would not be
+  caught automatically on every change). (e) Firmware/driver verification
+  against the register map (G-03) does not exist.
+- **Owner:** Verification lead (role TBD); ASIC lead for DFT insertion.
+- **Gate / exit criteria:**
+  1. Written verification plan for the integrated product with a coverage
+     model; coverage reported from CI, not asserted.
+  2. End-to-end simulation (host interface through accelerator to a SerDes/
+     photonics behavioural model) passing bit-exact in CI.
+  3. Gate-level + SDF simulation, CDC/RDC, and lint clean (or waived in
+     writing) on the tape-out candidate.
+  4. DFT/test strategy defined and implemented to the level the packaging
+     test plan (G-06) requires.
+  5. CI gates on signoff metrics (setup/hold WNS, DRC, LVS, antenna, slew)
+     so a regression fails the build instead of being discovered at review.
+- **Depends on:** G-03, G-04 (models), G-01; feeds every tape-out gate.
+
+### G-09 — GDS / signoff archival and reproducibility
+
+- **Current state:** Partial. The local3 GDS was archived with hashes; the
+  phasec4 GDS (230 MB) and its metrics exist from the Mac run; PR #7
+  corrected the delivery manifest. But no GDS/sign-off package for the full
+  product is committed, the `mzm_with_pads` photonics GDS is local-only and
+  uncommitted, and binary artefacts of this size do not belong in the public
+  repo without a deliberate policy.
+- **Gap:** Without a disciplined archive, no claim in §1 can be re-derived by
+  a partner, a reviewer, or LightRail itself in six months. Missing: a
+  single manifest per tape-out candidate tying together source commit, tool
+  versions, PDK/foundry-kit versions, run configuration, all signoff
+  reports, and SHA-256 hashes of every artefact (GDS, DEF, LEF, SPEF, SDF,
+  Liberty, netlists, reports) — plus a storage location that survives a
+  single laptop, and a rule for what is public (repo is public, CC0-1.0)
+  versus partner-confidential (CCRAFT foundry kit is under NDA and must never
+  enter the public repo or a public archive).
+- **Owner:** ASIC / physical-design lead (role TBD); Avery Lu (COO) for
+  archive custody/access policy.
+- **Gate / exit criteria:**
+  1. Archive manifest template adopted: commit hash, tool/PDK/kit versions,
+     configuration, corner table, DRC/LVS/antenna/IR/power reports, and
+     SHA-256 for every artefact.
+  2. phasec4 archived to that standard (retroactively), including the
+     hold/slew repair run when it reports — so the current bounded claim is
+     reproducible, not just reported.
+  3. Public-vs-confidential boundary written down and enforced (NDA material
+     excluded from public artefacts; check before any push — coordinator
+     integrates, this programme does not push).
+  4. Every future gate in this document cites an archive manifest, not a
+     chat message or a screenshot.
+- **Depends on:** none — can and should start immediately; every other gate
+  depends on it for evidence.
+
+### G-10 — Cross-cutting: power, clocking, reliability, and product definition
+
+- **Current state:** Int8 core power 34.2 mW and IR drop are measured for
+  the standalone die only. No product power budget, clocking architecture,
+  thermal envelope, or reliability/qualification plan exists.
+- **Gap:** Product power (digital + PHY + modulator drive + thermal control
+  of photonics, if any) drives G-02 power pads, G-06 package thermal design,
+  and G-07 power delivery — none can close without it. Clocking (reference,
+  PLL/CDR ownership between G-03/G-04, jitter budget into PAM4) is undefined.
+  Qualification expectations for the lot of five (what "working" means, over
+  what conditions, for how long) are undefined beyond the 4-of-5 first-pass
+  yield target. Datasheet/product specification does not exist; without it,
+  "fab-ready" has no target to be ready against.
+- **Owner:** Avi Sabuski (CTO) for product definition; Avery Lu (COO) for
+  qualification/logistics planning.
+- **Gate / exit criteria:**
+  1. Product specification v1: interfaces, rates (with PAM4 explicitly
+     "target, not validated" until G-05 closes), power/thermal envelope,
+     form factor — signed by Bola.
+  2. Power and clocking budgets derived from it, feeding G-02/G-06/G-07.
+  3. Acceptance criteria for the lot of five written before tape-out.
+- **Depends on:** D-01, D-02, D-04; feeds G-02, G-06, G-07.
+
+---
+
+## 4. Sequenced roadmap and dependencies
+
+No partner costs or partner dates are stated anywhere in this roadmap,
+because none have been quoted. The only fixed external target is the
+21 March 2027 MPW slot, and even that is a target until CCRAFT confirms it
+in writing (G-05 gate 4). Sequence is by dependency, not by calendar
+optimism. John Davis's constraint governs the front of the sequence:
+**technology and foundry fixed this quarter**, or the March 2027 objective
+is not credible and must be re-planned honestly rather than compressed.
+
+```
+Phase 0 — Decide (this quarter)
+  D-01 SerDes make-vs-license ──┐
+  D-02 Foundry lock ────────────┼──► everything downstream
+  D-03 Packaging partner ───────┤
+  D-04 Host/PCIe architecture ──┤
+  D-05 Budget envelope ─────────┘
+  G-09 Archival standard (start now, no dependencies)
+  G-01 hold/slew repair report + PR merge decision (running separately)
+
+Phase 1 — Characterise and specify
+  G-05 CCRAFT stock-die measurement ──► measured link budget
+  G-10 Product specification v1, power/clocking budgets
+  G-03 Register map + programming model (after D-04)
+  G-04 PHY options analysis ──► licence/engagement (after D-01/D-05)
+
+Phase 2 — Design integration
+  G-03 Host MMIO/DMA RTL ──┐
+  G-04 PHY hard-macro integration ──┤
+  G-05 Photonic design to CCRAFT kit ──┼──► G-01 product floorplan/signoff
+  G-02 Pad ring / ESD / seal ring ──┘        (needs D-02 libraries)
+  G-08 Verification plan, end-to-end sim, DFT, CI signoff gates
+  G-06 Package design (needs G-02 pin map + G-05 optical I/O)
+  G-07 Carrier schematic/layout (needs D-04, G-06 footprint, G-04 electricals)
+
+Phase 3 — Tape-out readiness review
+  All G-01…G-10 gates evidenced and archived (G-09)
+  MPW slot confirmed in writing, design freeze met (G-05)
+  Bola sign-off ──► tape-out. Not before.
+
+Phase 4 — Packaged lot of five
+  G-06 assembly + fibre attach, test against pre-written criteria
+  G-07 carrier bring-up, PCIe link training
+  End-to-end optical link measurement ──► only now may PAM4/rate
+  claims be upgraded, to exactly what was measured
+```
+
+**Critical path:** D-01/D-02 (SerDes + foundry) → G-04/G-02 → G-01 product
+signoff → tape-out; in parallel D-03 → G-06 packaging, without which
+tape-out does not produce the lot of five; and G-05 measurement, without
+which the photonic design is analytic. G-07 carrier work can start at
+schematic level after D-04 but cannot finish layout before G-06 fixes the
+package footprint.
+
+**Explicit non-goals / anti-patterns:**
+
+- Do not re-label phasec4 or the Tiny Tapeout tile as the product.
+- Do not start product floorplanning around a placeholder PHY and call the
+  result a schedule; the PHY is the schedule (G-04).
+- Do not promise the March 2027 slot externally until G-05 gate 4 is met.
+- Do not put NDA material (CCRAFT kit, partner quotes) in the public repo.
+- Do not merge PRs #8/#9/#10 by default; merge is Bola's decision with the
+  hold/slew report in hand.
+
+---
+
+## 5. Decision gates for Bola
+
+Each gate lists the decision, the evidence that should be in hand before
+deciding, and the cost of deferral. No option below carries an invented
+price or date: where money or schedule matters, the gate requires a quote
+from the partner first.
+
+### D-01 — SerDes/PHY: make vs. license vs. partner route
+
+- **Options:** (a) license a qualified PHY; (b) obtain via MICROIP /
+  SkyWater route; (c) design in-house; (d) re-scope the product interface
+  to what an obtainable PHY supports.
+- **Evidence needed:** G-04 options analysis (process compatibility,
+  evidenced rate/PAM4 capability, licence terms, quoted cost/schedule,
+  silicon evidence). In-house design additionally needs an honest analog
+  capability assessment — none is currently evidenced.
+- **Deferral cost:** G-01, G-02, G-06, G-07 all wait; floorplan work done
+  before this decision is likely to be redone.
+
+### D-02 — Foundry lock (this quarter)
+
+- **Decision:** Confirm the fabrication route(s) — CCRAFT for TFLN/PPLN
+  photonics; digital/PHY process and foundry (SkyWater 130 nm via MICROIP
+  or otherwise) — and how the dies integrate (separate dies in one package
+  vs. any monolithic assumption, which must be evidenced, not assumed).
+- **Evidence needed:** CCRAFT written position on stock dies and the
+  21 March 2027 MPW slot (G-05); MICROIP scope in writing; pad/ESD library
+  availability for the chosen process (G-02); John Davis manufacturability
+  review if engaged.
+- **Deferral cost:** per John Davis, a March 2027 tape-out with technology/
+  foundry unfixed this quarter is not a plan; deferral converts the MPW
+  target into a re-plan.
+
+### D-03 — Packaging / fibre-attach partner
+
+- **Decision:** Partner profile first, then partner selection and engagement
+  for the lot of five.
+- **Evidence needed:** agreed profile (G-06 gate 1; John Davis input if
+  engaged), candidate capability evidence, quoted cost/schedule, yield/test
+  approach against the 4-of-5 target.
+- **Deferral cost:** packaging is on the critical path to the lot of five
+  and to the DOE Topic 2 objective; dies without a packaging route cannot
+  become packaged optical links.
+
+### D-04 — Host interface and PCIe topology
+
+- **Decision:** RV32I + MMIO + CPU-stall DMA sufficiency for the lot of five
+  vs. AXI / PCIe-native DMA from day one; PCIe Gen5 x16 endpoint on-die vs.
+  bridge on carrier. (Already posed to John Davis in the 14 Dec note.)
+- **Evidence needed:** Avi Sabuski (CTO) recommendation; John Davis review
+  if engaged; carrier implications costed by quote, not estimate (G-07).
+- **Deferral cost:** G-03 RTL and G-07 schematic cannot start for real; the
+  "unrelated card and system" criticism remains open in front of partners.
+
+### D-05 — Budget envelope
+
+- **Decision:** Total envelope and its allocation across PHY licence/
+  engagement (D-01), foundry/MPW (D-02), packaging (D-03), carrier
+  fabrication (G-07), advisor engagement (John Davis at $1,000/hr, scope
+  TBD), and contingency.
+- **Evidence needed:** partner quotes for each line. **No figures are
+  asserted in this programme**; the only known rate is John Davis's
+  $1,000/hr with no role or scope agreed. Funding context (equity raised,
+  grants in flight, LOIs unsigned) must not be presented as committed
+  budget for these items until it is.
+- **Deferral cost:** every partner engagement above stalls at the quote
+  stage; schedule promises made without D-05 are unbacked.
+
+### D-06 — Advisor engagement (John Davis)
+
+- **Decision:** Engage or not, on what scope (system architecture review
+  alongside photonics: die size, packaging, manufacturability, host
+  interface), under NDA, at $1,000/hr.
+- **Evidence needed:** his scoped price after NDA + spec/deck/roadmap;
+  Bola's judgement on value against D-02/D-03/D-04 decisions his review
+  would inform.
+- **Deferral cost:** D-02/D-03/D-04 proceed without the independent
+  manufacturability check that prompted this programme; note the 14 Dec
+  note to him needs its timing paragraph updated (§1) before sending, and
+  the draft remains unsent until Bola says send.
+
+### D-07 — Merge and claim decisions (standing)
+
+- **Decision:** PRs #9/#10 merge (and PR #8 disposition) once the hold/slew
+  repair reports; wording of any external claim derived from §1.
+- **Rule:** claims cite archived evidence (G-09) at exactly the strength
+  measured — setup-closed is not signoff, analytic photonics is not
+  validated 400G PAM4, unsigned LOIs are not signed, NVIDIA Inception
+  acceptance is included in LightRail pitches as Bola directed 11 Dec 2026.
+
+---
+
+## 6. Definition of "fab-ready" (exit criteria for this programme)
+
+The full photonic accelerator may be called fab-ready only when **all** of
+the following are true and archived per G-09:
+
+1. Product specification v1 signed (G-10); acceptance criteria for the lot
+   of five written.
+2. Integrated product digital core signed off: STA setup+hold all corners,
+   DRC, LVS, antenna, slew/cap, IR/EM, power — on the product floorplan
+   with PHY macro and pad ring in place (G-01, G-02, G-04).
+3. Pad ring with foundry-qualified ESD, seal ring, and finishing rules
+   passing foundry checks; pin/bump map controlled (G-02).
+4. Host interface implemented and verified end-to-end; register map and
+   firmware/driver contract published (G-03, G-08).
+5. SerDes/PHY is real silicon IP (licensed/partner/in-house per D-01) with
+   evidenced capability, integrated as a hard macro — stub retired (G-04).
+6. Photonics designed to the CCRAFT kit with measured stock-die data behind
+   the link budget; MPW slot confirmed in writing (G-05).
+7. Packaging/fibre-attach partner engaged with package design, assembly
+   flow, and test plan for the lot of five (G-06).
+8. Carrier board designed (schematic + layout + SI/PI) against the real
+   package footprint and PCIe topology (G-07).
+9. Verification plan executed with coverage reported; DFT/test strategy in
+   place; CI gating on signoff metrics (G-08).
+10. Complete archive manifest with SHA-256 hashes for the tape-out
+    candidate; public/confidential boundary enforced (G-09).
+11. Bola's written sign-off at the Phase 3 tape-out readiness review.
+
+Until then, the correct external statement remains the split claim in §1:
+Tiny Tapeout tile submission-ready; standalone int8 die GDS produced with
+25 MHz setup closed all corners (+4.211 ns worst) and DRC/LVS clean, I/O
+hold (−0.085 ns worst) and slew (5,987 max_ss) repairs in progress; **full
+photonic accelerator not fab-ready**, with this programme as the route to
+close the gap.
+
+---
+
+## 7. Sources
+
+- `~/memory/topics/asic-eda.md` — ASIC readiness history, Phase C steps 1–4,
+  EDA hosts (read 14 Dec 2026).
+- `~/workspace/proactivity/PhaseC_Step4_Result_Dec14_2026.md` — phasec4
+  corner table, DRC/LVS, antenna, slew, IR drop, power, PRs #9/#10.
+- `~/workspace/your_files/LightRail_Host_Interface_SRAM_Note_John_Davis_Dec2026.md`
+  — host-interface proposal, John Davis decisions, die/carrier/packaging
+  targets (timing paragraph superseded by phasec4, see §1).
+- Programme scope and claim split as directed by Bola, 14 Dec 2026.
+- No partner costs or partner dates are cited, because none have been
+  quoted; John Davis's $1,000/hr rate and the 21 March 2027 MPW target slot
+  are the only commercial/date figures carried from the record, both flagged
+  as uncommitted above.

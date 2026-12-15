@@ -142,9 +142,13 @@ module tb_lr_host_if_skeleton;
         mmio_wr(32'h2000_000C, 32'h1);
         mmio_rd(32'h2000_0010); check(rd[2], 1, "DMA zero-length error");
 
-        if (errors == 0) $display("PASS tb_lr_host_if_skeleton: %0d checks, 0 errors", checks);
-        else             $display("FAIL tb_lr_host_if_skeleton: %0d checks, %0d errors", checks, errors);
-        $finish;
+        if (errors == 0) begin
+            $display("PASS tb_lr_host_if_skeleton: %0d checks, 0 errors", checks);
+            $finish;
+        end else begin
+            $display("FAIL tb_lr_host_if_skeleton: %0d checks, %0d errors", checks, errors);
+            $fatal(1, "tb_lr_host_if_skeleton failed");
+        end
     end
 endmodule
 `default_nettype wire

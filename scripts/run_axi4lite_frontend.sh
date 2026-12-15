@@ -20,6 +20,10 @@ echo "===== AXI4-Lite protocol simulation ====="
 vvp build/tb_nce_axi4lite_frontend.vvp \
     | tee reports/tb_nce_axi4lite_frontend.log
 
+if [ "${SKIP_LINT_SYNTH:-0}" = "1" ]; then
+    echo "===== Skipping Verilator/Yosys (SKIP_LINT_SYNTH=1, simulation-only CI) ====="
+else
+
 echo "===== Verilator lint ====="
 verilator \
     --lint-only \
@@ -38,5 +42,7 @@ yosys -q -p "
     check -assert;
     stat;
 " | tee reports/yosys_nce_axi4lite_frontend.log
+
+fi
 
 echo "===== All AXI4-Lite frontend checks completed ====="

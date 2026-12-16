@@ -1,0 +1,33 @@
+pad,name,dir,class,notes
+1,CLK_IN,in,signal,core/host clock
+2,RST_N,in,signal,async-assert sync-deassert
+3,IRQ,out,signal,level active-high; carrier makes MSI-X
+4,BR_TX_P,out,signal,serial bridge pair; electrical TBD
+5,BR_TX_N,out,signal,serial bridge pair; electrical TBD
+6,BR_RX_P,in,signal,serial bridge pair; electrical TBD
+7,BR_RX_N,in,signal,serial bridge pair; electrical TBD
+8,UART_TX,out,optional-A,no UART datapath in RTL today
+9,UART_RX,in,optional-A,no UART datapath in RTL today
+10,DBG_SCK,in,optional-A,debug serial; protocol TBD
+11,DBG_MOSI,in,optional-A,debug serial; protocol TBD
+12,DBG_MISO,out,optional-A,debug serial; protocol TBD
+13,DBG_CS_N,in,optional-A,debug serial; protocol TBD
+14,TEST_MODE,in,test,retained all variants
+15,SCAN_EN,in,test,scan design TBD
+16,SCAN_IN,in,test,scan design TBD
+17,SCAN_OUT,out,test,scan design TBD
+18,GPIO0,inout,optional-A,strap sampled at reset TBD
+19,GPIO1,inout,optional-A,strap sampled at reset TBD
+20,VDD_CORE,power,power,count placeholder pending budget
+21,VDD_CORE,power,power,count placeholder pending budget
+22,VDD_CORE,power,power,count placeholder pending budget
+23,VSS,ground,power,shared return placeholder
+24,VSS,ground,power,shared return placeholder
+25,VSS,ground,power,shared return placeholder
+26,VSS,ground,power,shared return placeholder
+27,VDD_IO,power,power,voltage TBD with pad library
+28,VDD_IO,power,power,voltage TBD with pad library
+29,VSS_IO,ground,power,IO return
+30,VSS_IO,ground,power,IO return
+31,VDD_AUX,power,power,reserved analog/PHY-adjacent
+32,VSS_AUX,ground,power,reserved analog return

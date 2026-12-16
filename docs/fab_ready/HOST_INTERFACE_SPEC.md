@@ -1,9 +1,9 @@
-# LightRail Host Interface Specification (draft for review)
+# the project Host Interface Specification (draft for review)
 
 **Date:** Dec 14, 2026 · **Status:** proposal + skeleton RTL, **not fab-ready,
 not integrated, nothing merged** · **Repo:** https://github.com/Lightiam/ASIC_team
 (inspected at main `0704f1c` via GitHub connector) · **Inputs:**
-`LightRail_Host_Interface_SRAM_Note_John_Davis_Dec2026.md`,
+`the project_Host_Interface_SRAM_Note_John_Davis_Dec2026.md`,
 `~/memory/topics/asic-eda.md`. Mac hold/slew repair untouched.
 
 > This spec does **not** claim the full photonic accelerator is fab-ready.
@@ -26,7 +26,7 @@ not integrated, nothing merged** · **Repo:** https://github.com/Lightiam/ASIC_t
 | Testbenches | `tb/unit/` (~41) incl. `tb_nce_axi4lite_frontend.sv`, `tb_nce_axi_csr_backend.sv`; `tb/integration/` (~26) incl. `tb_nce_axi_int8_top.sv`, `tb_nce_int8_command_core.sv`. Per-block `scripts/run_*.sh` (iverilog `-g2012`). |
 | CI | `.github/workflows/{test,gds,docs,jekyll-gh-pages}`. `test.yaml`: ubuntu-24.04, installs iverilog + cocotb, runs Tiny Tapeout `test/` make only — the AXI/command-core `scripts/run_*.sh` regressions are **not** in CI. |
 
-**Key reconciliation:** the John Davis note proposes "no AXI, no multi-master
+**Key reconciliation:** the external advisor note proposes "no AXI, no multi-master
 arbiter in the first revision" (RV32I core → MMIO → accelerator). The repo
 already has a working, tested AXI4-Lite control path and a generated HAL.
 Ripping that out would discard verified work. This spec therefore keeps
@@ -60,7 +60,7 @@ ownership is by CPU stall, §5); accelerator datapath untouched.
 
 ## 3. Address regions (top-nibble decode)
 
-Full 32-bit address; decode on `addr[31:28]` only, per the John Davis note.
+Full 32-bit address; decode on `addr[31:28]` only, per the external advisor note.
 When reached via AXI4-Lite, the integrator maps the slave base so that the
 accelerator region lands at a 256 MB-aligned window, or (preferred for
 compatibility) the AXI backend presents offsets and a base-region constant
@@ -224,17 +224,17 @@ Before integration, additionally required:
 
 ## 9. Open decisions
 
-- **D1 — AXI vs MMIO (the John Davis question):** recommendation is
+- **D1 — AXI vs MMIO (the external advisor question):** recommendation is
   AXI4-Lite externally (already built/tested/HAL-generated) + MMIO fabric
   internally (this spec), rather than the note's pure RV32I+MMIO or a rip-
-  out. Needs Bola/John Davis confirmation: is an on-chip RV32I host core
+  out. Needs project lead/external advisor confirmation: is an on-chip RV32I host core
   actually planned for the first packaged lot of five, or is the host the
   PCIe carrier? That answer decides whether `cpu_stall_o` stalls a real
   core or is simply a DMA-busy interlock for the bridge.
 - **D2 — PCIe-native DMA day 1?** Recommendation: no for rev 1 (no PCIe RTL
   exists; word DMA + stall is the verified-feed path), but the abstract
   memory port must not preclude a PCIe/AXI-full burst engine in rev 2.
-  If Broadcom/end-customer ROI discussions require host-memory DMA
+  If partner/end-customer ROI discussions require host-memory DMA
   bandwidth numbers, that requirement must be stated explicitly — this
   block provides none.
 - **D3 — Region base mapping** through the AXI slave (256 MB window vs

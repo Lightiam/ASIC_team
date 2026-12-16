@@ -1,6 +1,6 @@
 # Pad strategy brief (Phase 0, step 4)
 
-**For: Bola Olatunji (decision), Avi Sabuski recommending. Evidence
+**For: the project lead (decision), the CTO recommending. Evidence
 only — no decision taken.** Options: **A. Full 190-cell pad-out,
 4.4 × 4.4 mm die** vs **B. Reduced-pin serialising host bridge,
 24–32 pads.** A hybrid variant C is noted because A/B are not exhaustive.
@@ -77,7 +77,7 @@ or merchant silicon, its high-speed pads/bumps and P/G are *additional*
 to both counts and may re-size the die regardless — pad strategy cannot
 finally lock before D-01/D-02. If host is PCIe carrier + bridge (H1/H3),
 B aligns; if direct parallel attach to FPGA/SoC is a product
-requirement, A (or C) is forced. That requirement is Bola/Avi's to state.
+requirement, A (or C) is forced. That requirement is project lead/CTO's to state.
 
 ### C. Hybrid variant (for completeness)
 Reduced bridge + reserved test/scan/GPIO + generous P/G, ~40–56 pads
@@ -101,12 +101,12 @@ the 4-of-5 yield demonstration (G-06/G-08 DFT).
 **Deferral cost:** G-02 pad ring, G-06 package, G-07 carrier footprint
 all wait; floorplanning before this + D-01 is provisional.
 
-## 4. Decision record (blank — Bola's, Avi recommending)
+## 4. Decision record (blank — the project lead's, the CTO recommending)
 
 ```
-Avi Sabuski recommendation (A/B/C + rationale): _____________________
-Bola decision: _______________________________________________________
+the CTO recommendation (A/B/C + rationale): _____________________
+the project lead decision: _______________________________________________________
 Pin list version recounted: __________________________________________
 Pad pitch / technology confirmed with foundry: ______________________
-Signed: Bola Olatunji __________  Date ______
+Signed: Project lead __________  Date ______
 ```

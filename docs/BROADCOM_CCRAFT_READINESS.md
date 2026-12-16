@@ -1,4 +1,4 @@
-# Partner Readiness — Broadcom CPO and CCRAFT TFLN
+# Partner Readiness — partner CPO and photonics foundry partner TFLN
 
 Status as of 2026-12-11. This document separates what is silicon-ready from
 what is roadmap, so partner discussions use accurate claims.
@@ -23,11 +23,11 @@ what is roadmap, so partner discussions use accurate claims.
 - `pcb/` is a stackup/outline skeleton: 0 footprints, 0 tracks, empty BOM,
   and the specified Megtron-7 laminate needs a fab that stocks it.
 
-## Broadcom track
-- Davisson CPO is 200G PAM-4/lane silicon photonics. The credible LightRail
+## partner track
+- Davisson CPO is 200G PAM-4/lane silicon photonics. The credible the project
   position is alignment, not a competing TFLN CPO ask:
   - Interface target: OCI-MSA Gen1 (4 wavelengths x 50G NRZ per direction,
-    200G per fibre per direction), Broadcom is a founding member.
+    200G per fibre per direction), partner is a founding member.
   - Driver: commercial PAM4 modulator drivers exist for SiPh and TFLN
     (e.g. MACOM MAOM-025408 / MAOM-022404, >120 GHz, 448G PAM4 class,
     wire-bondable or bumped die). Procure/evaluate rather than design.
@@ -38,17 +38,17 @@ what is roadmap, so partner discussions use accurate claims.
   quantities, timeline, ROI, end-customer status. Keep TT silicon claims
   separate from full-stack roadmap claims.
 
-## CCRAFT track
+## photonics foundry partner track
 - Stock lot first: bare TFLN modulator dies, edge coupling 127 um pitch,
   GSG pads 65 um / 100 um pitch, no attached fibres, large-signal PAM4 not
-  yet validated by the foundry — measurement is on LightRail.
+  yet validated by the foundry — measurement is on the project.
 - Layout preparation can use the open Luxtelligence lnoi400/ltoi300
   gdsfactory PDK (MIT) for TFLN layout/DRC practice; final MPW layout must
-  use the CCRAFT Foundry Kit under NDA.
+  use the photonics foundry partner Foundry Kit under NDA.
 - Confirm before MPW commitment: CLN-Core vs CLN-Plus, hold/cancel dates,
   deposit, die sketches, quote and lead time for the stock lot.
 - Packaging/fibre attach must be quoted before dies arrive so bare dies are
-  testable on receipt. See CCRAFT_MEASUREMENT_PLAN.md.
+  testable on receipt. See PHOTONICS_MEASUREMENT_PLAN.md.
 
 ## Repository hygiene
 - DELIVERY_MANIFEST.md corrected to 35 ns / 28.57 MHz and ttsky26d.

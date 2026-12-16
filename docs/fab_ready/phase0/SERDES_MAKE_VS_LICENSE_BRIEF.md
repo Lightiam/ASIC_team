@@ -1,6 +1,6 @@
 # SerDes make-vs-license decision brief (Phase 0, step 2 / D-01)
 
-**For: Bola Olatunji (decision) + Avi Sabuski, CTO (technical
+**For: the project lead (decision) + the CTO, CTO (technical
 recommendation). Status: evidence only — no route recommended here, no
 decision taken.** No partner cost, licence term, performance figure, or
 date is asserted; none has been quoted. Full product **NOT fab-ready**;
@@ -12,9 +12,9 @@ SerDes today is a behavioural stub, ~6,000× bandwidth gap, no validated
 The PHY is a hard analog macro: process, voltage, pads/ESD, PLL/CDR,
 package escapes, and modulator drive all follow from it. Until D-01
 closes, product floorplan (G-01), pad ring (G-02), packaging (G-06), and
-carrier SI (G-07) are provisional, and the CCRAFT MPW design must not be
+carrier SI (G-07) are provisional, and the photonics foundry partner MPW design must not be
 committed to a lane rate the electronics cannot drive/receive
-(21 Mar 2027 slot is a target, unconfirmed). John Davis's constraint
+(21 Mar 2027 slot is a target, unconfirmed). the external advisor's constraint
 applies: technology/foundry fixed this quarter or March 2027 re-plans.
 
 Lane tiers (nominal, pre-overhead; `SERDES_REQUIREMENTS.md` §1):
@@ -40,11 +40,11 @@ and FEC before quoting.
   modulation with jitter/BER data class (measured vs sim vs roadmap),
   pJ/bit + area at tier, deliverables, terms as offered.
 
-### B. Partner route via MICROIP / SkyWater 130 nm
+### B. Partner route via ASIC design partner / SkyWater 130 nm
 - **Upside:** existing ASIC partner relationship (Hsinchu, SKY130 route);
   keeps digital die process if feasible; possible design-service scope.
 - **Downside/unknowns:** scope **not yet agreed**; whether any SerDes IP
-  exists through MICROIP on SKY130, and at what baud, is unanswered.
+  exists through ASIC design partner on SKY130, and at what baud, is unanswered.
   SKY130 success at 25 MHz digital evidences nothing at 12.5–100 Gbaud.
   Analog suitability (fT/fmax, RF devices, metal stack, inductor/MIM,
   supplies) must be evidenced, not extrapolated.
@@ -53,12 +53,12 @@ and FEC before quoting.
   MPW/mask/schedule as quoted, fallback process + chiplet-vs-monolithic
   consequence, packaging).
 
-### C. Partner/merchant SerDes or CPO silicon alongside LightRail PIC/ASIC
+### C. Partner/merchant SerDes or CPO silicon alongside the project PIC/ASIC
 - **Upside:** decouples PHY process from digital/PIC; bench evidence on
-  evaluation/partner silicon before committing; Broadcom/OCI-MSA
+  evaluation/partner silicon before committing; partner/OCI-MSA
   alignment may live here.
 - **Downside/unknowns:** multi-die package complexity, channel between
-  dies, supply/roadmap dependence, margin/IP position, Broadcom gate:
+  dies, supply/roadmap dependence, margin/IP position, partner gate:
   no design-file/PDK/timeline discussion until end customer + ROI known
   (POC/production, quantities unconfirmed); their route is silicon
   photonics, not TFLN; 1550 nm limited volumes.
@@ -74,7 +74,7 @@ and FEC before quoting.
   PDK/models, lab/BERT access, and a test-chip cycle budgeted.
 - **Evidence required:** staffing proof, tool/model access, test-chip
   plan, schedule with respin allowance. Without these, D is not a plan,
-  it is a hope — the brief records that plainly for Bola/Avi to judge.
+  it is a hope — the brief records that plainly for project lead/CTO to judge.
 
 ### E. Reduce tier / re-scope interface to what is obtainable
 - **Upside:** T5/T6 (25 / 12.5 Gbaud) widen the licensable/buildable set;
@@ -87,18 +87,18 @@ and FEC before quoting.
   packaging consequence (G-06) + customer acceptance.
 
 Options combine (e.g. C now for bench evidence, A later for integration;
-E as first lot, T2/T1 as roadmap) — sequencing is Bola's call with Avi.
+E as first lot, T2/T1 as roadmap) — sequencing is the project lead's call with the CTO.
 
 ## 3. Scoring sheet (fill from written replies only; blanks stay blank)
 
-| Criterion | A License | B MICROIP | C Merchant | D In-house | E Reduced tier |
+| Criterion | A License | B ASIC design partner | C Merchant | D In-house | E Reduced tier |
 |---|---|---|---|---|---|
 | Baud feasibility, written data at tier | | | | | |
 | Silicon evidence class (measured/sim/roadmap) | | | | | |
 | IP/licence terms in writing | | | | | |
 | Time to characterised silicon (as quoted) | | | | | |
 | Power pJ/bit + area at tier | | | | | |
-| Analog staffing required from LightRail | | | | | |
+| Analog staffing required from the project | | | | | |
 | Process impact on digital die / PIC | | | | | |
 | Package/channel consequence | | | | | |
 | Single-source / exit / second source | | | | | |
@@ -108,14 +108,14 @@ Power framing **[ASSUMPTION arithmetic only]**: at 400 Gb/s,
 5/10/20 pJ/bit = 2.0/4.0/8.0 W before laser/thermal/DSP. No vendor
 figure exists yet; requirement comes from thermal envelope + ROI.
 
-## 4. What must happen before Bola can decide on evidence
+## 4. What must happen before the project lead can decide on evidence
 
-1. Avi recommendation: tier + framing/FEC freeze, wavelength position.
-2. Enquiry pack sent (Bola approves recipient/attachments; pack prepared,
-   unsent: `../partner_packs/SERDES_PHY_ENQUIRY_PACK.md`) to MICROIP
-   and/or licensors; Broadcom/OCI-MSA questions separately
+1. the CTO recommendation: tier + framing/FEC freeze, wavelength position.
+2. Enquiry pack sent (the project lead approves recipient/attachments; pack prepared,
+   unsent: `../partner_packs/SERDES_PHY_ENQUIRY_PACK.md`) to ASIC design partner
+   and/or licensors; partner/OCI-MSA questions separately
    (`SERDES_REQUIREMENTS.md` §8), gated on end customer/ROI inputs.
-3. Written replies scored in §3; CCRAFT large-signal stock-die data
+3. Written replies scored in §3; photonics foundry partner large-signal stock-die data
    bounds what the modulator can accept (driver swing/baud).
 4. Budget consequence stated (D-05) from quotes — no internal estimate
    presented as a quote.
@@ -123,13 +123,13 @@ figure exists yet; requirement comes from thermal envelope + ROI.
 **Deferral cost:** G-01/G-02/G-06/G-07 wait; floorplan work before D-01
 is likely redone; MPW lane-rate commitment stays blocked.
 
-## 5. Decision record (blank — Bola's, Avi recommending)
+## 5. Decision record (blank — the project lead's, the CTO recommending)
 
 ```
-Avi Sabuski recommendation (route + tier + rationale): ______________
-Bola decision (A/B/C/D/E or sequence): ______________________________
+the CTO recommendation (route + tier + rationale): ______________
+the project lead decision (A/B/C/D/E or sequence): ______________________________
 Tier + framing/FEC frozen: __________________________________________
 Budget consequence (quoted source): _________________________________
 Review trigger / exit condition: ____________________________________
-Signed: Bola Olatunji __________  Date ______
+Signed: Project lead __________  Date ______
 ```

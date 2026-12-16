@@ -16,7 +16,7 @@ the product.
 > any standard shuttle frame (Caravel/OpenFrame expose 38/44 user
 > GPIOs). The generated wrapper in this change exists so that cost is
 > explicit and reviewable. The recommended route is the reduced-pin
-> host bridge in §6, which is a Bola decision (it interacts with D-04
+> host bridge in §6, which is a the project lead decision (it interacts with D-04
 > host/PCIe architecture), not something this change silently assumes.
 
 ## 1. Pad list from `nce_axi_int8_top` ports
@@ -207,7 +207,7 @@ lint/synthesis-level only (see PR description for exact results).
   (3.588 × 5.188 mm), seal ring with integrated die ID supplied by
   Cadence, DRC deck from the SKY130 PDK. Our 4.4 × 4.4 mm full-AXI
   die exceeds the width; the reduced-pin die would fit the box.
-- **MICROIP / SkyWater direct (product route):** pad/ESD library,
+- **ASIC design partner / SkyWater direct (product route):** pad/ESD library,
   seal ring, scribe and finishing rules would come from that
   engagement (D-02 foundry lock). Nothing here pre-empts it; the
   ef_io ring is the open-PDK baseline only.
@@ -230,7 +230,7 @@ total**. Consequences:
   access in bring-up, and it does not exercise a wide parallel
   interface — acceptable for an int8 test die, since the product
   interface is SerDes/PHY + photonics, not 154 CMOS pads.
-- This is a **Bola decision** tied to D-04 (host/PCIe topology) and
+- This is a **the project lead decision** tied to D-04 (host/PCIe topology) and
   D-02 (foundry/shuttle route). This change deliberately does not
   implement the bridge; it makes the cost of *not* having one
   explicit.
@@ -260,7 +260,7 @@ total**. Consequences:
   here is channel-grouped for escape, not package-verified.
 - **B-6 — ESD/latch-up signoff path undefined** in the open flow;
   depends on frame owner's precheck (Caravel/Cadence) or foundry
-  deck (MICROIP route).
+  deck (ASIC design partner route).
 - **B-7 — Product pad ring is a different design.** SerDes/PHY pads
   are hard-macro-defined (G-04) and optical I/O constrains die edges
   (G-05); nothing in this int8 ring transfers except the method.
@@ -272,7 +272,7 @@ total**. Consequences:
 - `FAB_READY_PROGRAMME.md` §1, G-02, D-02/D-04 (this repo).
 - `rtl/top/nce_axi_int8_top.sv`, `flow/nce_int8/config.json`,
   `flow/nce_int8/int8.sdc` (main) — port list, 40 ns clock, core die.
-- SKY130 PDK on Bola's Mac (ciel sky130A
+- SKY130 PDK on the primary EDA host (ciel sky130A
   `8afc8346a57fe1ab7934ba5a6056ea8b43078e71`): ef_io/fd_io LEF cell
   sizes and pin lists, liberty/GDS/CDL/SPICE views,
   `libs.tech/openlane/config.tcl` (no `PAD_*` defaults),

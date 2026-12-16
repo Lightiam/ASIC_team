@@ -1,4 +1,4 @@
-# CCRAFT Stock-Die Measurement Plan
+# photonics foundry partner Stock-Die Measurement Plan
 
 For the initial lot of bare TFLN modulator dies (4-8 MZMs per die,
 5x10 mm stock, 127 um pitch 0-degree edge coupling, GSG 65 um pads /

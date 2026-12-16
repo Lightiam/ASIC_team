@@ -25,6 +25,12 @@
 // accelerator datapath. Word-at-a-time DMA is a correctness vehicle only;
 // no bandwidth claim. Nothing here claims fab readiness.
 //
+// Dec 15 real-RTL review fixes: DMA START rejects unaligned SRC/DST and
+// start-while-pending/active with error sticky (previously unaligned
+// transfers ran and re-start was silently ignored); soft reset now wins
+// over same-cycle DMA FSM/accel events (previously the FSM case statement
+// after the write block could override the reset and resurrect a channel).
+//
 // MMIO protocol: mmio_ready_o is always 1; a transaction presented with
 // mmio_valid_i completes on the next rising edge; the router guarantees
 // mmio_valid_i is asserted for exactly one cycle per transaction.
@@ -161,6 +167,8 @@ module lr_host_if_integrated (
     assign mmio_error_o = mmio_valid_i & decode_error_r;
 
     wire wr = mmio_valid_i & mmio_write_i & ~decode_error_r;
+    wire soft_reset_req = wr && (region == REGION_ACCEL) &&
+                          (offset == A_HCTRL) && mmio_wdata_i[1];
 
     integer i;
     always @(posedge clk_i or negedge rst_ni) begin
@@ -204,10 +212,16 @@ module lr_host_if_integrated (
                     6'h04: dma_dst_q[dma_ch_sel] <= mmio_wdata_i;
                     6'h08: dma_len_q[dma_ch_sel] <= mmio_wdata_i;
                     6'h0C: if (mmio_wdata_i[0]) begin
-                        if (dma_len_q[dma_ch_sel] == 32'h0) begin
+                        if (dma_len_q[dma_ch_sel] == 32'h0 ||
+                            dma_src_q[dma_ch_sel][1:0] != 2'b00 ||
+                            dma_dst_q[dma_ch_sel][1:0] != 2'b00 ||
+                            dma_pending_q[dma_ch_sel] ||
+                            (dma_active && active_ch_q == dma_ch_sel)) begin
+                            // Zero length, unaligned SRC/DST, or re-start of
+                            // a pending/active channel: error, no state
+                            // change to the in-flight transfer.
                             dma_err_q[dma_ch_sel] <= 1'b1; irq_status_q[3] <= 1'b1;
-                        end else if (!dma_pending_q[dma_ch_sel] &&
-                                     !(dma_active && active_ch_q == dma_ch_sel)) begin
+                        end else begin
                             dma_pending_q[dma_ch_sel] <= 1'b1;
                             dma_done_q[dma_ch_sel] <= 1'b0;
                             dma_err_q[dma_ch_sel]  <= 1'b0;
@@ -229,6 +243,11 @@ module lr_host_if_integrated (
                 endcase
             end
 
+            // Soft reset wins over same-cycle completion events and the
+            // DMA FSM below; without this guard the FSM case (later NBA
+            // assignments) could override state_q/dma_*_q clears and
+            // resurrect a channel the host just reset.
+            if (!soft_reset_req) begin
             // Accelerator completion events (set-dominant over W1C above).
             // A new command clears done via accel_busy_i rising edge being
             // observable in HOST_STATUS[0]; done sticky is W1C by software.
@@ -274,6 +293,7 @@ module lr_host_if_integrated (
             end
             default: state_q <= S_IDLE;
             endcase
+            end // !soft_reset_req
         end
     end
 endmodule

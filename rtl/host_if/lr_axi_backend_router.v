@@ -9,10 +9,15 @@
 //   addr[31:12]==0            legacy HAL window 0x000..0xFFF -> accel CSR
 //                             (existing offsets 0x000..0x138 preserved;
 //                              backend itself errors on unmapped offsets)
-//   0x1xxxxxxx, offset in     host registers {028,02C,030,034,038} -> host_if
-//   0x1xxxxxxx, offset<=0x138 accel CSR at addr=offset (region alias)
-//   0x2xxxxxxx / 0x3xxxxxxx   DMA / peripherals -> host_if
+//   0x1000_0xxx, offset in    host registers {028,02C,030,034,038} -> host_if
+//   0x1000_0xxx, offset<=0x138 accel CSR at addr=offset (region alias)
+//   0x2000_0xxx / 0x3000_0xxx DMA / peripherals -> host_if
 //   anything else             error (ready=1, error=1 -> AXI SLVERR)
+//
+// Dec 15 real-RTL review fix: regions are exact 4 KB windows
+// (addr[27:12]==0 required). The previous top-nibble-only decode aliased
+// every register every 4 KB across the whole 256 MB region, e.g.
+// 0x1000_1028 reached IRQ_STATUS and 0x2000_1000 reached DMA ch0.
 //
 // Concurrency: the frontend has independent read/write paths; host_if is
 // single-port. If read and write are both presented, the write is granted
@@ -72,7 +77,7 @@ module lr_axi_backend_router (
         begin
             if (addr[31:12] == 20'h0)
                 decode = 2'b00;                       // legacy HAL window
-            else if (addr[31:28] == 4'h1) begin
+            else if (addr[31:28] == 4'h1 && addr[27:12] == 16'h0) begin
                 if (addr[11:0] == 12'h028 || addr[11:0] == 12'h02C ||
                     addr[11:0] == 12'h030 || addr[11:0] == 12'h034 ||
                     addr[11:0] == 12'h038)
@@ -82,7 +87,8 @@ module lr_axi_backend_router (
                 else
                     decode = 2'b10;
             end
-            else if (addr[31:28] == 4'h2 || addr[31:28] == 4'h3)
+            else if ((addr[31:28] == 4'h2 || addr[31:28] == 4'h3) &&
+                     addr[27:12] == 16'h0)
                 decode = 2'b01;                       // DMA / peripherals
             else
                 decode = 2'b10;                       // unmapped / SRAM TBD

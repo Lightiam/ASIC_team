@@ -124,24 +124,43 @@ module nce_axi_host_if_top (
     logic [15:0] vector_valid_mask, matrix_valid_mask;
 
     // Busy/done/error glue: COMMAND write is the start (existing contract).
-    // busy from execute_issue until accumulator_update; done pulse on
-    // accumulator_update while busy; error pulse on a command handshake
-    // that the decoder rejects. NOTE: if a future core issues multiple
-    // overlapping executes, busy must become a counter -- single
-    // outstanding execute is assumed here and must be verified against
-    // the command decoder before signoff (integration gate G4).
-    logic busy_q;
+    // Dec 15 real-RTL review (gate G4, resolved against the actual RTL):
+    // executes DO overlap. The pipeline is operand stage
+    // (nce_int8_register_mac_core, refill on drain) -> MAC lane stage ->
+    // FP32 accumulator pipe, so up to 3 executes are in flight and a
+    // COMMAND AXI write completes at issue, long before its
+    // accumulator_update. A 1-bit busy therefore dropped on the first
+    // update while later executes were still in flight, and a
+    // register/accumulator clear while busy flushed the pipeline so no
+    // update ever arrived and busy stuck at 1 until reset. Busy is now
+    // an in-flight counter: +1 on execute_issue, -1 on
+    // accumulator_update, forced to 0 by either clear (the decoder's
+    // flush_i blocks issue during a clear cycle, and the clear flushes
+    // every stage, so no update for a flushed execute can follow).
+    // Done pulses only when the last in-flight execute updates and no
+    // new execute issues in the same cycle.
+    logic [7:0] busy_count_q;
+    wire clear_flush = register_clear | accumulator_clear;
     always_ff @(posedge clk_i or negedge rst_sync_n) begin
         if (!rst_sync_n)
-            busy_q <= 1'b0;
-        else if (execute_issue)
-            busy_q <= 1'b1;
-        else if (accumulator_update)
-            busy_q <= 1'b0;
+            busy_count_q <= 8'd0;
+        else if (clear_flush)
+            busy_count_q <= 8'd0;
+        else begin
+            case ({execute_issue, accumulator_update})
+                2'b10:   busy_count_q <= (busy_count_q == 8'hFF)
+                                         ? 8'hFF : busy_count_q + 8'd1;
+                2'b01:   busy_count_q <= (busy_count_q == 8'd0)
+                                         ? 8'd0 : busy_count_q - 8'd1;
+                default: busy_count_q <= busy_count_q;
+            endcase
+        end
     end
     logic accel_busy, accel_done_pulse, accel_error_pulse;
-    assign accel_busy        = busy_q | execute_issue;
-    assign accel_done_pulse  = accumulator_update & busy_q;
+    assign accel_busy        = (busy_count_q != 8'd0) | execute_issue;
+    assign accel_done_pulse  = accumulator_update &
+                               (busy_count_q == 8'd1) & !execute_issue &
+                               !clear_flush;
     assign accel_error_pulse = cmd_valid & cmd_ready & cmd_error;
 
     nce_axi4lite_frontend u_axi_frontend (

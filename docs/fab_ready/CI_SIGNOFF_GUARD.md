@@ -101,7 +101,7 @@ in this PR branch / delivered alongside it, and the human step is:
    **set up a workflow yourself**.
 2. Name the file `signoff-guard.yml`, paste the exact contents, and
    commit it to the `feat/ci-signoff-guard` branch (or to `main` only if
-   Bola decides to merge).
+   the project lead decides to merge).
 3. Confirm the `signoff-guard` run appears on the PR and all three jobs
    pass before merging. A green run on the phasec4 guard means the
    checklist correctly reported NOT FAB-READY — not that the design is

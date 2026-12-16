@@ -1,4 +1,4 @@
-# SerDes / PHY requirements — LightRail full photonic accelerator
+# SerDes / PHY requirements — the project full photonic accelerator
 
 **Status: NOT FAB-READY. Requirements document only — nothing here is a claim
 of achieved performance, IP availability, standards compliance, or silicon
@@ -8,7 +8,7 @@ Date: 2026-12-14. Repo context: https://github.com/Lightiam/ASIC_team
 Sources: `~/memory/topics/asic-eda.md`,
 `~/workspace/proactivity/PhaseC_Step4_Result_Dec14_2026.md`,
 `~/workspace/proactivity/Int8_GDS_Signoff_Sheet_Dec13_2026.md`,
-Broadcom meeting record Dec 9, 2026 (`~/memory/topics/broadcom.md`).
+partner meeting record Dec 9, 2026 (`~/memory/topics/broadcom.md`).
 
 ## 0. Where we actually are
 
@@ -23,16 +23,16 @@ Broadcom meeting record Dec 9, 2026 (`~/memory/topics/broadcom.md`).
   digital logic and 25–100 Gbaud analog PHY differ by ~3 orders of
   magnitude in signalling rate and by discipline (analog/RF design, jitter,
   signal integrity, packaging).
-- CCRAFT stock TFLN dies are **NOT validated for large-signal 400G PAM4**
+- photonics foundry partner stock TFLN dies are **NOT validated for large-signal 400G PAM4**
   (no large-signal eye/BER evidence on record). Small-signal or analytic
   photonics models do not substitute.
-- Broadcom Dec 9, 2026 context: their 400G PAM4 CPO route is **Silicon
+- partner Dec 9, 2026 context: their 400G PAM4 CPO route is **Silicon
   Photonics, not TFLN**; Davisson at **200G PAM4/lane**; **1550 nm not
-  hyperscaler-adopted / limited volumes**; **OCI-MSA proposed**. Broadcom
+  hyperscaler-adopted / limited volumes**; **OCI-MSA proposed**. partner
   will not discuss design files/PDK/timeline/quantities until end customer
   and ROI are known. POC-vs-production, quantities, ROI: unconfirmed.
-- Carrier context: PCIe Gen5 x16. ASIC route context: MICROIP / SkyWater
-  130 nm. Photonic MPW context: CCRAFT, 21 March 2027. **These are three
+- Carrier context: PCIe Gen5 x16. ASIC route context: ASIC design partner / SkyWater
+  130 nm. Photonic MPW context: photonics foundry partner, 21 March 2027. **These are three
   separate schedules** (carrier board, electronic ASIC, photonic PIC) and
   must not be conflated into one "tape-out" date.
 
@@ -84,7 +84,7 @@ standard**, not claims of compliance with any standard:
   only):** 100G PAM4 lanes commonly run 53.125 Gbaud (106.25 Gb/s/lane),
   so 4 lanes = **425 Gb/s line** for 400 Gb/s payload-class service;
   50G PAM4 lanes at 26.5625 Gbaud (53.125 Gb/s/lane) × 8 = **425 Gb/s**;
-  25G NRZ lanes at 25.78125 Gb/s × 16 = **412.5 Gb/s**. Whether LightRail
+  25G NRZ lanes at 25.78125 Gb/s × 16 = **412.5 Gb/s**. Whether the project
   targets an Ethernet PCS/FEC stack, a proprietary framing, or raw lanes
   is **TO CONFIRM** — it changes baud, FEC latency, and BER targets.
 - A1 and A2 must not be blindly stacked: in real stacks the PCS/FEC
@@ -148,8 +148,8 @@ definitions (§8).
 ## 3. Optical interface requirements (TO CONFIRM each)
 
 1. Wavelength decision: 1310 nm-class vs 1550 nm, explicitly weighed
-   against Broadcom's "1550 nm not hyperscaler-adopted, limited volumes"
-   input and CCRAFT TFLN device availability at each wavelength. This is
+   against partner's "1550 nm not hyperscaler-adopted, limited volumes"
+   input and photonics foundry partner TFLN device availability at each wavelength. This is
    a market + device decision, not a default.
 2. Modulator: Vπ (and Vπ·L), electro-optic bandwidth (small-signal S21
    **and** large-signal eye at target baud), insertion loss, extinction
@@ -165,7 +165,7 @@ definitions (§8).
    loss distribution (not just best die), rework/yield, fibre count =
    lane count implications per tier (T5/T6 need 16 optical lanes/direction
    class routing; T1 needs 2 but at 100+ Gbaud each).
-6. CCRAFT stock-die evidence gap: before any 400G PAM4 claim, require
+6. photonics foundry partner stock-die evidence gap: before any 400G PAM4 claim, require
    large-signal measurement on the actual die type — eye diagram and BER
    vs received power at the target baud/modulation, with the actual driver
    swing. Until then: **not validated**.
@@ -195,7 +195,7 @@ with pass criteria written **before** measurement.
 - **Stage 0 (now):** behavioural stub; ~6,000× gap; no PHY. Claim allowed:
   none beyond stub existence.
 - **Stage 1:** framing/FEC + tier frozen in writing (§1.2, §6); channel and
-  optical budget models with assumed terms labelled; CCRAFT large-signal
+  optical budget models with assumed terms labelled; photonics foundry partner large-signal
   measurement plan executed on stock dies at the lowest-baud tier first.
 - **Stage 2:** PHY path chosen (make/license/partner silicon, §6) with
   written feasibility evidence for the chosen baud on the chosen process.
@@ -209,7 +209,7 @@ with pass criteria written **before** measurement.
 ## 6. Make-vs-license decision gate
 
 Decide per tier; criteria scored with evidence, not preference. Gate must
-close **before** committing the 21 Mar 2027 CCRAFT MPW design to a lane
+close **before** committing the 21 Mar 2027 photonics foundry partner MPW design to a lane
 rate the electronics cannot drive/receive.
 
 | Criterion | Evidence required |
@@ -221,40 +221,40 @@ rate the electronics cannot drive/receive.
 | Analog design staffing | Named designer(s) with shipped SerDes at comparable baud, or explicit gap |
 | Risk | Single-source, process portability, second-source/exit |
 | Integration | Digital interface, FEC/PCS inclusion, test/calibration features (§2.6) |
-| Total cost | NRE + licence + mask/MPW + package + test, vs ROI/end-customer gate Broadcom raised |
+| Total cost | NRE + licence + mask/MPW + package + test, vs ROI/end-customer gate partner raised |
 
 Options to evaluate (none pre-judged): license PHY IP for the ASIC process;
-use partner/merchant SerDes or CPO silicon alongside LightRail PIC/ASIC;
+use partner/merchant SerDes or CPO silicon alongside the project PIC/ASIC;
 build in-house (only with staffing evidence above); reduce tier
 (T5/T6 first) to match what is licensable/buildable.
 
-## 7. MICROIP / SkyWater 130 nm feasibility questions
+## 7. ASIC design partner / SkyWater 130 nm feasibility questions
 
 Ask in writing; **no IP availability, cost, or performance is asserted
 here.** SkyWater SKY130 success for the 25 MHz INT8 die does not answer
 any of these:
 
-1. What SerDes/PHY IP (if any) is available through MICROIP on SkyWater
+1. What SerDes/PHY IP (if any) is available through ASIC design partner on SkyWater
    130 nm, at what max baud/modulation (NRZ/PAM4), with what measured
    silicon evidence, jitter/BER data, and licence terms?
 2. Process analog suitability at 12.5 / 25 / 50 / 100 Gbaud: transistor
    fT/fmax, available device options (RF/analog variants), metal stack,
    inductor/MIM availability and Q, supply voltages, reliability limits.
 3. PLL/CDR, TX driver (swing into modulator load), TIA — in IP, in
-   MICROIP design service scope, or on LightRail?
+   ASIC design partner design service scope, or on the project?
 4. PDK/model access: RF/analog models, corner/Monte-Carlo, package models,
    ESD library for high-speed pins, pad/bump options.
 5. MPW/shuttle access, mask cost class, schedule, minimum quantities,
    test/characterisation support, known-good-die options.
-6. If 130 nm cannot reach the chosen tier: what process does MICROIP
+6. If 130 nm cannot reach the chosen tier: what process does ASIC design partner
    recommend, and what does that do to cost/schedule/integration with the
    existing SKY130 digital die (chiplet vs monolithic)?
 7. Packaging: substrate/interposer options for 400G-class escapes,
    fibre-attach co-packaging experience, thermal solution.
 
-## 8. Broadcom / OCI-MSA alignment questions
+## 8. partner / OCI-MSA alignment questions
 
-For the Rajiv Pancholy management pack and follow-ups (end customer/ROI
+For the partner management pack and follow-ups (end customer/ROI
 gate noted in §0 — POC vs production, quantities, timeline still
 [TO CONFIRM] on our side first):
 
@@ -268,7 +268,7 @@ gate noted in §0 — POC vs production, quantities, timeline still
    would they require for hyperscaler alignment?
 4. Electrical interface expectations: host SerDes rate, package/channel
    loss budget, power pJ/bit envelope, thermal limits for CPO.
-5. What do they need from LightRail to open design-file/PDK/timeline
+5. What do they need from the project to open design-file/PDK/timeline
    discussion: end customer identity/commitment form, ROI model inputs,
    quantities, POC success criteria?
 6. Davisson 200G/lane: electrical and optical interface definitions we
@@ -278,8 +278,8 @@ gate noted in §0 — POC vs production, quantities, timeline still
 
 - [ ] Freeze framing/FEC assumption (§1.2) and tier (§1.1) — owner/date.
 - [ ] Record stub's actual modelled rate; restate 6,000× gap precisely.
-- [ ] CCRAFT large-signal measurement plan + results at lowest tier.
-- [ ] MICROIP written answers (§7); Broadcom/OCI-MSA answers (§8).
+- [ ] photonics foundry partner large-signal measurement plan + results at lowest tier.
+- [ ] ASIC design partner written answers (§7); partner/OCI-MSA answers (§8).
 - [ ] Channel/package model; optical budget with measured terms (§3.3).
 - [ ] Jitter/BER targets copied from chosen standard/customer spec (§4).
 - [ ] Make-vs-license gate scored and signed (§6) before MPW commitment.

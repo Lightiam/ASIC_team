@@ -85,7 +85,7 @@ Descriptor chains remain reserved/not implemented.
 
 ## 5. Simulation evidence (Dec 14, 2026)
 
-Run on Bola's Mac (primary EDA host) via SSH, Icarus Verilog 14.0 in the
+Run on the primary EDA host (primary EDA host) via SSH, Icarus Verilog 14.0 in the
 `hpretl/iic-osic-tools:2026.12` OrbStack container (no native iverilog on
 the Mac), authored Phase 2 files only:
 
@@ -118,7 +118,7 @@ router/host_if behaviour above are not supported yet.
   `run_axi_int8_top.sh`.
 - **G2 — CI wiring:** add host_if regressions to `.github/workflows/test.yaml`
   (today CI runs only the Tiny Tapeout cocotb test; AXI/host regressions
-  are not in CI). Workflow-file writes may need Bola's manual paste
+  are not in CI). Workflow-file writes may need the project lead's manual paste
   (GitHub App lacks workflows permission, per PR #14).
 - **G3 — HAL:** add `0x028..0x038` + DMA/peripheral regions to the
   `gen_regs.py` source of truth, regenerate `nce_regs.h`, HAL smoke test.
@@ -140,4 +140,4 @@ router/host_if behaviour above are not supported yet.
 
 No change to `nce_axi_int8_top`, CSR backend, command core or datapath.
 No SRAM, SerDes/PHY, PCIe, pad ring/ESD, PLL, or peripheral datapath.
-Nothing merged; merge decision is Bola's after G1.
+Nothing merged; merge decision is the project lead's after G1.

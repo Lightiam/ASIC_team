@@ -10,7 +10,12 @@
 //     (docs/spec/ARCHITECTURE.md defers it), so there is no BAR and no
 //     fixed physical base. The base is wherever the integrator maps the
 //     slave, which is why it is a constructor argument, not a constant.
-//   * The entire file spans 0x000..0x138. No paged subsystem windows.
+//   * CSR offsets span 0x000..0x138 from the slave base (legacy
+//     window) and are aliased at NCE_HOST_ACCEL_BASE+offset.
+//     Host/DMA/peripheral registers exist ONLY at their region
+//     bases below (nce_axi_host_if_top); the legacy window does
+//     not decode them. The integrator must map a window covering
+//     NCE_HOST_PERIPH_BASE or the host space is unreachable.
 //   * Writes must be 32-bit aligned and use a full byte strobe.
 //   * There are no thermal, laser, HBM or ECC registers. Those blocks
 //     do not exist in this RTL.
@@ -74,6 +79,30 @@
 #define NCE_REG_LANE_UNDERFLOW         0x130U   /* RO */
 #define NCE_REG_LANE_INEXACT           0x134U   /* RO */
 #define NCE_REG_GLOBAL_FLAGS           0x138U   /* RO */
+
+/* Host-interface space (nce_axi_host_if_top only), generated
+   from rtl/host_if/lr_host_if_integrated.v. Absolute offsets
+   from the same slave base as the CSR offsets above. */
+#define NCE_HOST_ACCEL_BASE             0x10000000U
+#define NCE_HOST_DMA_BASE               0x20000000U
+#define NCE_HOST_PERIPH_BASE            0x30000000U
+#define NCE_HOST_IRQ_STATUS             0x10000028U
+#define NCE_HOST_IRQ_ENABLE             0x1000002CU
+#define NCE_HOST_SCRATCH                0x10000030U
+#define NCE_HOST_HOST_CTRL              0x10000034U
+#define NCE_HOST_HOST_STATUS            0x10000038U
+#define NCE_HOST_UART_DIV               0x30000000U
+#define NCE_HOST_SPI_DIV                0x30000040U
+#define NCE_HOST_I2C_DIV                0x30000080U
+#define NCE_HOST_DMA_CH_STRIDE          0x40U
+#define NCE_HOST_DMA_SRC_ADDR            0x00U   /* + ch*NCE_HOST_DMA_CH_STRIDE */
+#define NCE_HOST_DMA_DST_ADDR            0x04U   /* + ch*NCE_HOST_DMA_CH_STRIDE */
+#define NCE_HOST_DMA_LEN_WORDS           0x08U   /* + ch*NCE_HOST_DMA_CH_STRIDE */
+#define NCE_HOST_DMA_CTRL                0x0CU   /* + ch*NCE_HOST_DMA_CH_STRIDE */
+#define NCE_HOST_DMA_STATUS              0x10U   /* + ch*NCE_HOST_DMA_CH_STRIDE */
+/* IRQ_STATUS/IRQ_ENABLE bits: 0 accel done, 1 DMA ch0,
+   2 DMA ch1, 3 error. HOST_STATUS: 0 busy, 1 done, 2 error
+   (done/error W1C). HOST_CTRL: 0 IRQ master, 1 soft reset. */
 
 /* STATUS (0x00C) bits, from the RTL read path: command handshake and
    IEEE-754 exception flags. */

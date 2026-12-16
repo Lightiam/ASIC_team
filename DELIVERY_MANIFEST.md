@@ -5,7 +5,6 @@
 **Tile Allocation:** 3×2 Tile ($508.76\,\mu\text{m} \times 225.76\,\mu\text{m}$)  
 **Process Design Kit:** `sky130A` / `sky130_fd_sc_hd`  
 **Target Operating Frequency:** 28.57 MHz ($T_{\text{clk}} = 35.0\text{ ns}$)  
-**Authors:** Talha Alam & Bola Olatunji (ASIC Team)  
 
 ---
 

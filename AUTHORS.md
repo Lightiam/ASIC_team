@@ -1,8 +1,8 @@
-# Authors
+# Contributors
 
 ## Neural Compute Engine
 
-- **Original RTL Architect and Digital Designer:** Talha Alam
-- **Co-Designer:** Bola Olatunji
-- **RTL Implementation and Verification:** Talha Alam, Bola Olatunji
+- **Original RTL architecture and digital design:** project team
+- **Co-design:** project team
+- **RTL implementation and verification:** project team
 - **Initial verified RTL milestone:** 2026

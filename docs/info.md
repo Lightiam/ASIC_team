@@ -4,11 +4,6 @@ Tiny Tapeout Project Documentation
 
 # NCE: Neural Compute Engine (Tiny Tapeout Edition)
 
-## Authors & Credits
-
-- **Original RTL Architect and Digital Designer:** Talha Alam
-- **Co-Designer:** Bola Olatunji
-
 ## How it works
 
 The **Neural Compute Engine (NCE)** is a dual-lane INT8 dot-product

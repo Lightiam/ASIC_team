@@ -1,7 +1,7 @@
 # Tiny Tapeout project information
 project:
   title:        "NCE Neural Compute Engine"
-  author:       "Talha Alam & Bola Olatunji (ASIC Team)"
+  author:       "ASIC Team"
   discord:      ""
   description:  "High-Efficiency INT8 Dot-Product Accelerator with INT32/FP32 Accumulation and Direct-Strobed Register Port"
   language:     "SystemVerilog"

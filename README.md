@@ -4,11 +4,6 @@ Consolidating codes
 
 This repository is intended to hold consolidated code and resources for the ASIC team.
 
-## Authors & Contributors
-
-- ** RTL and Digital Designer:** Talha Alam
-- ** Architect, Co-Designer:** Founder, CEO-  Bola Olatunji
-
 ## Getting started
 
 - Clone the repository: `git clone git@github.com:Lightiam/ASIC_team.git`

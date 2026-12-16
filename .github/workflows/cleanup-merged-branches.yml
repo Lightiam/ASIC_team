@@ -1,0 +1,116 @@
+name: cleanup-merged-branches
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run only"
+        type: boolean
+        default: true
+permissions:
+  contents: write
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: List or delete merged branches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import os, json, urllib.request, urllib.error, urllib.parse
+          repo = os.environ["REPO"]
+          token = os.environ["GH_TOKEN"]
+          dry = os.environ["DRY_RUN"].lower() == "true"
+          DELETE = [
+              "docs/decisions-2026-12-15",
+              "docs/dft-cdc-em-assessment",
+              "docs/pcie-carrier-next-steps",
+              "docs/phase3-serdes-phy-prep",
+              "docs/phase4-photonics-prep",
+              "docs/phase5-packaging-prep",
+              "docs/phase6-7-prep",
+              "docs/role-neutral-attribution",
+              "docs/role-neutral-wording",
+              "feat/ci-signoff-guard",
+              "feat/dual-lane-simd",
+              "feat/fab-ready-programme",
+              "feat/harden-int8-top",
+              "feat/host-if-sim-ci",
+              "feat/pad-bridge-core",
+              "feat/pad-ring-esd",
+              "feat/phase0-docs",
+              "feat/phasec-hold-slew-repair",
+              "feat/phasec-operand-pipeline",
+              "feat/reset-tree-fix",
+              "feat/slew-jumper-drt-antenna8",
+              "feat/slew-pnr-transition10",
+              "feat/slew-repair-margin40",
+              "feat/stack-layers-implementation",
+              "fix/latch-inference-and-dead-regression-gates",
+              "fix/partner-readiness",
+              "fix/tt-clock-35ns",
+              "fix/tt-ttsky26c-layout",
+              "nce-rtl-v0.20-main",
+              "phase1/iteration-n-slew45",
+              "phase2/host-real-rtl",
+              "sw/host-firmware-driver",
+              "tt",
+          ]
+          KEEP = {
+              "main",
+              "feat/dual-nce-tfln",
+              "feat/phasec-accumulator-pipeline",
+              "fix/gen-loop-argmax-tree",
+              "nce-rtl-v0.20-verified",
+          }
+          def req(method, path):
+              r = urllib.request.Request("https://api.github.com" + path, method=method, headers={"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"})
+              try:
+                  with urllib.request.urlopen(r, timeout=60) as resp:
+                      body = resp.read()
+                      return resp.status, json.loads(body) if body else None
+              except urllib.error.HTTPError as e:
+                  print(method, path, "HTTP", e.code, e.read().decode(errors="replace"), flush=True)
+                  raise
+          def branches():
+              names = []
+              page = 1
+              while True:
+                  s, data = req("GET", f"/repos/{repo}/branches?per_page=100&page={page}")
+                  names += [b["name"] for b in data]
+                  if len(data) < 100:
+                      break
+                  page += 1
+              return names
+          existing = branches()
+          print("DRY_RUN", dry, flush=True)
+          print("TOTAL", len(existing), flush=True)
+          print("EXISTING", sorted(existing), flush=True)
+          print("DELETE_COUNT", len(DELETE), flush=True)
+          print("DELETE", DELETE, flush=True)
+          print("KEEP", sorted(KEEP), flush=True)
+          if len(DELETE) != 33 or len(set(DELETE)) != 33 or set(DELETE) & KEEP:
+              raise SystemExit("GUARD_FAILED delete list is not 33 unique branches disjoint from keep; deleting nothing")
+          if len(existing) != 38 or set(existing) != set(DELETE) | KEEP:
+              print("MISSING_FROM_REPO", sorted((set(DELETE) | KEEP) - set(existing)), flush=True)
+              print("UNEXPECTED_IN_REPO", sorted(set(existing) - (set(DELETE) | KEEP)), flush=True)
+              raise SystemExit("GUARD_FAILED branches do not match 38 total = 33 delete + 5 keep; deleting nothing")
+          if dry:
+              print("DRY_RUN_COMPLETE no deletions", flush=True)
+          else:
+              deleted = 0
+              for name in DELETE:
+                  ref = urllib.parse.quote(name, safe="/")
+                  s, _ = req("DELETE", f"/repos/{repo}/git/refs/heads/{ref}")
+                  print("DELETED", name, s, flush=True)
+                  deleted += 1
+              print("DELETED_COUNT", deleted, flush=True)
+              remaining = branches()
+              print("AFTER_TOTAL", len(remaining), flush=True)
+              print("AFTER_BRANCHES", sorted(remaining), flush=True)
+              if set(remaining) != KEEP:
+                  raise SystemExit("VERIFY_FAILED remaining branches are not exactly the 5 keep branches")
+              print("VERIFY_OK 5 branches remain", flush=True)
+          PY

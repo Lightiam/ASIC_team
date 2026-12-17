@@ -1,0 +1,127 @@
+{
+  "status": "LIGHTRAIL PHOTONIC CHIP DESIGN SCAFFOLD - NOT FAB-READY",
+  "name": "LightRail Photonic Chip",
+  "spec": {
+    "wavelength_nm": 1550,
+    "lanes_per_direction": 2,
+    "directions": 2,
+    "phase_length": 8000.0,
+    "vpi_l_target_v_cm": 1.8,
+    "arm_sep": 30.0,
+    "wg_w": 1.2,
+    "gap": 5.0,
+    "sig_w": 10.0,
+    "gnd_w": 30.0,
+    "channel_pitch": 300.0,
+    "split_len": 200.0,
+    "fanout_len": 900.0,
+    "taper_len": 350.0,
+    "facet_pitch": 127.0,
+    "pad": 70.0,
+    "pad_pitch": 110.0,
+    "margin": 300.0
+  },
+  "die_um": [
+    -300.0,
+    -800.0,
+    11200.0,
+    800.0
+  ],
+  "die_mm": [
+    11.5,
+    1.6
+  ],
+  "x_stations_um": {
+    "taper": 350.0,
+    "fanout": 1250.0,
+    "arm": 1450.0,
+    "arm_end": 9450.0,
+    "combine": 9650.0,
+    "end": 10900.0
+  },
+  "channels_y_um": {
+    "AB0": 150.0,
+    "AB1": 450.0,
+    "BA0": -150.0,
+    "BA1": -450.0
+  },
+  "facet_y_um_127pitch": {
+    "BA1": -190.5,
+    "BA0": -63.5,
+    "AB0": 63.5,
+    "AB1": 190.5
+  },
+  "layers_generic": {
+    "WG": [
+      1,
+      0
+    ],
+    "SLAB": [
+      2,
+      0
+    ],
+    "RF": [
+      3,
+      0
+    ],
+    "DC": [
+      4,
+      0
+    ],
+    "HEATER": [
+      5,
+      0
+    ],
+    "TERM": [
+      6,
+      0
+    ],
+    "PAD": [
+      7,
+      0
+    ],
+    "MON": [
+      8,
+      0
+    ],
+    "KEEPOUT": [
+      9,
+      0
+    ],
+    "ALIGN": [
+      10,
+      0
+    ],
+    "TEXT": [
+      11,
+      0
+    ]
+  },
+  "polygon_count": 125,
+  "polygons_per_layer": {
+    "SLAB": 4,
+    "WG": 41,
+    "RF": 12,
+    "PAD": 24,
+    "DC": 20,
+    "TERM": 4,
+    "HEATER": 4,
+    "MON": 4,
+    "KEEPOUT": 4,
+    "ALIGN": 8
+  },
+  "label_count": 36,
+  "analytic_only": {
+    "vpi_v": 2.25,
+    "note": "from TARGET Vpi*L; not measured"
+  },
+  "open_gates": [
+    "foundry kit layer remap + DRC/LVS",
+    "edge-coupler / fibre-attach design + loss budget measured",
+    "driver/PHY selection against boundary timing spec",
+    "hybrid detector + monitor calibration",
+    "RF termination / bias / heater qualification",
+    "packaging quote within budget envelope",
+    "measured Vpi, insertion loss, bandwidth, BER"
+  ]
+}

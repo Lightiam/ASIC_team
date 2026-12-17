@@ -1,4 +1,4 @@
-# Full photonic chip — wiring plan (partner-neutral)
+# LightRail Photonic Chip — wiring plan
 
 Evidence-only. NOT fab-ready. No date forces a gate.
 
@@ -9,7 +9,8 @@ Host -> PCIe Gen5 x16 carrier bridge (single 64-bit BAR0, 1 MSI-X)
 -> int8 accelerator core + SRAM/regfile
 -> lane CDC FIFO (`rtl/link/lr_lane_cdc_fifo.sv`) + FEC/framing contract (TBD)
 -> merchant licensed PHY, 2x200G PAM-4 per direction, fallback 4x100G
--> commercial driver die -> TFLN modulator, 1550 nm C-band, bias pads
+-> commercial driver die -> LightRail Photonic Chip (TFLN modulator
+   PIC, `photonics/lightrail_photonic_chip/`), 1550 nm C-band, bias pads
 -> edge coupler / fibre attach.
 RX reverse: fibre -> photodiode -> TIA -> PHY RX -> CDC -> core.
 Control: bias, thermal, external CW laser first, DFT/JTAG.
@@ -29,7 +30,7 @@ Control: bias, thermal, external CW laser first, DFT/JTAG.
   across unrelated clocks, lint clean (2026-12-16). Block-level
   evidence only; not integrated, not CDC signoff.
 - Bridge/host/firmware: simulation/mock evidence only.
-- PHY/driver: no part selected, no quote. Enquiry is partner-neutral,
+- PHY/driver: no part selected, no quote. Enquiry is spec-first and names no vendor,
   not sent; recipient is an owner decision.
 - Photonics: enquiry sent-waiting; no dies, no measurement.
   Open questions: measurement above 50 GHz, reference chips with lot.

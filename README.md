@@ -17,6 +17,14 @@ Please follow a lightweight workflow:
 - Open pull requests and request a review.
 - Keep commits small and descriptive.
 
+## LightRail Photonic Chip
+
+The dual-NCE product's TFLN photonic bridge PIC is the
+**LightRail Photonic Chip**: parametric layout generator, spec,
+GDS scaffold, and render in
+[`photonics/lightrail_photonic_chip/`](photonics/lightrail_photonic_chip/).
+Technology first, foundry after; design scaffold, not fab-ready.
+
 ## License
 
 This repository is released under CC0 1.0 Universal. See the LICENSE file.

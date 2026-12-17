@@ -56,9 +56,17 @@ set_max_transition 1.0 [current_design]
 # Signoff SDC (int8.sdc) is unchanged: min input delay stays 0.5 ns
 # there, so signoff STA still measures against 0.5 ns. This later
 # PnR-only override replaces the 0.5 ns min input delay above with
-# -0.3 ns for every non-clock input (rst_ni included: its removal
-# check is the worst baseline hold path, -0.665 ns max_ss, with
-# reg-to-reg hold clean). PnR hold repair therefore targets a
-# requirement 0.8 ns stricter than signoff on input-port paths.
+# -1.1 ns for every non-clock input (rst_ni included; lever P used
+# -0.3 ns, lever Q tightens one further 0.8 ns step). PnR hold
+# repair therefore targets a requirement 1.6 ns stricter than
+# signoff on input-port paths. Q evidence (screening to
+# OpenROAD.STAPostPNR, then resumed full flow, tag
+# holdQ_mindelay11): hold WS improves every corner vs P, worst
+# -0.370 -> -0.351 ns max_tt, -0.185 -> -0.147 ns max_ss, hold
+# violations 415 -> 375, setup +4.729 ns max_ss, slew/cap/
+# antenna/DRT/Magic+KLayout DRC/LVS/XOR 0, IR drop 0.160 mV,
+# GDS produced. Lever is saturating (+4 timing-repair buffers
+# vs P); hold remains negative in 6 corners, input-port only,
+# reg-to-reg clean. Full signoff NOT claimed.
 # Max input delay (4.0 ns) and output delays are untouched.
-set_input_delay -clock clk_i -min -0.3 [all_inputs -no_clocks]
+set_input_delay -clock clk_i -min -1.1 [all_inputs -no_clocks]

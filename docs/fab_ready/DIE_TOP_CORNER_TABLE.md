@@ -6,7 +6,65 @@ selects host/target). It is not a fab-ready claim for the integrated
 photonic product: no pad ring/ESD/seal band, no DFT, no PHY/SerDes
 selected, no photonic measurement, no packaging or ball map.
 
-## Current run: dieA_core2 (full flow, 2026-12-17)
+## Current run: dieA_padband1 (full flow, 2026-12-17)
+
+Flow: LibreLane 3.0.17, flow/nce_die/config_padband.json, sky130A /
+sky130_fd_sc_hd, 40 ns clock. Flow exited 0, all checkers clear.
+Equivalence check was skipped by its gating variable - not proven.
+
+Floorplan decision implemented: die outline kept at
+2.413 x 2.424 mm, core shrunk to 1.913 x 1.923 mm
+(CORE_AREA [250,250,2163,2174] um; placed core bbox
+250.24,250.24 to 2162.92,2173.28 um), reserving a 250 um/side
+pad/ESD/seal band. The band is reserved only: no pad, ESD or seal
+cells are placed (padcells 0), so the pad-ring gate stays FAIL/null.
+PL_TARGET_DENSITY_PCT 25 -> 40 because cell area is about 31% of
+the smaller core; a 25% density target is below the cell-area ratio.
+All other knobs, RTL and SDC unchanged from dieA_core2. Signoff SDC
+min input delay 0.5 ns placeholder; PnR-only -1.1 ns override
+labelled in die_pnr.sdc.
+
+Post-route STA, worst slack per corner, all 9 corners:
+
+| Corner | Setup slack (ns) | Setup vio | Hold slack (ns) | Hold vio | Slew vio | Cap vio |
+|---|---:|---:|---:|---:|---:|---:|
+| nom_tt_025C_1v80 | +16.4213 | 0 | +0.3082 | 0 | 0 | 0 |
+| nom_ss_100C_1v60 | +5.6294 | 0 | +0.8464 | 0 | 0 | 0 |
+| nom_ff_n40C_1v95 | +16.7417 | 0 | +0.1004 | 0 | 0 | 0 |
+| min_tt_025C_1v80 | +16.4872 | 0 | +0.2989 | 0 | 0 | 0 |
+| min_ss_100C_1v60 | +6.0147 | 0 | +0.8356 | 0 | 0 | 0 |
+| min_ff_n40C_1v95 | +16.6443 | 0 | +0.0969 (worst hold) | 0 | 0 | 0 |
+| max_tt_025C_1v80 | +16.3407 | 0 | +0.3145 | 0 | 0 | 0 |
+| max_ss_100C_1v60 | +5.2787 (worst setup) | 0 | +0.8549 | 0 | 0 | 0 |
+| max_ff_n40C_1v95 | +16.8787 | 0 | +0.1040 | 0 | 0 | 0 |
+
+Other gates: slew 0, cap 0, fanout 0 all corners, antenna
+violating nets/pins 0, detailed-route DRC errors 0, Magic DRC 0,
+KLayout DRC 0, illegal overlap 0, XOR differences 0, LVS
+error/device/net/pin diffs 0, power-grid violations 0.
+Antenna-properties step warned on 6 input pins without gate info
+and 2 output pins without diffusion info (pad/ESD gate open).
+
+Die 2.413 x 2.424 mm, utilization 31.24%, 140,864 stdcells
+(excluding fill/tap), 12,701 sequential cells. GDS produced
+(193 MB, sha256
+25248b1ce9ad9d52809aac0ae080d12a802934be92995f7099274e048ba170c3);
+run artifacts stay in the ignored flow/nce_die/runs/ tree.
+
+IR (nom_tt): VPWR worst 1.75954 V (40.46 mV drop from 1.80 V),
+VGND worst 49.10 mV. VSRC_LOC_FILES not given, so IR is indicative
+only until pad/power entry points are real.
+STA power, default activity, core top only (not product power):
+140.78 mW nom_tt, 204.58 mW max_ff, 205.20 mW min_ff (worst).
+Accepted limit 260 mW/die core-top: PASS at every reported corner.
+
+Simulation: two-instance product die top PASS 81 checks, 0 errors
+(ideal link loopback; digital framing only, no bandwidth claim).
+
+Machine-readable form: scripts/signoff/example_metrics_diea_padband1.json (overall still
+FAIL: pad ring / ESD / seal ring reserved band only, not evidenced).
+
+## Previous run: dieA_core2 (auto-sized core, superseded floorplan) (full flow, 2026-12-17)
 
 Flow: LibreLane 3.0.17, `flow/nce_die/config.json`, sky130A /
 sky130_fd_sc_hd, 40 ns clock. Flow exited 0, all checkers clear.

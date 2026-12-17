@@ -1,6 +1,6 @@
 # the project Full Photonic Accelerator — Fab-Ready Programme
 
-**Date:** 14 December 2026
+**Date:** 17 December 2026 (updated from 14 December 2026)
 **Scope chosen by the project lead, 14 December 2026:** the full photonic
 accelerator, end to end — not only the Tiny Tapeout tile and not only the
 standalone int8 die.
@@ -8,37 +8,54 @@ standalone int8 die.
 **Status: NOT fab-ready.** This document is the gap register, gate list, and
 sequenced roadmap to get there. It does not upgrade any claim.
 
-> **Claim discipline.** Three different things exist today and must never be
+> **Claim discipline.** Four different things exist today and must never be
 > blurred into one another, in this document or in any pitch, grant, partner
 > pack, or customer conversation derived from it:
 >
 > 1. a submission-ready Tiny Tapeout tile;
-> 2. a standalone int8 accelerator die with a produced GDS that now closes
->    25 MHz setup timing, with hold/slew repairs still open;
-> 3. the full photonic product, which is **not fab-ready**.
+> 2. a standalone int8 accelerator die (`380e3d1`) with a produced GDS,
+>    hold and setup closed on all 9 corners under the placeholder signoff
+>    SDC described in §1 — core-top timing evidence only;
+> 3. a product die top (Die A, `nce_die_top`, core hardening run
+>    `dieA_core2` on main `35016f6`) with a produced GDS and hold/setup
+>    closed on all 9 corners under the same placeholder SDC — core only,
+>    no pad ring / ESD / seal band;
+> 4. the dual-die / full photonic product, which is **not fab-ready**.
 >
 > A claim moves up only when its gate evidence (Section 3) is produced,
-> archived with hashes (G-09), and signed off by the project lead. Progress on (1) or (2)
-> is evidence of engineering capability; it is not evidence that (3) can be
-> fabricated, packaged, or sold.
+> archived with hashes (G-09), and signed off by the project lead. Progress
+> on (1), (2), or (3) is evidence of engineering capability; it is not
+> evidence that (4) can be fabricated, packaged, or sold. Evidence only:
+> no readiness percentages are stated in this programme.
 
 ---
 
-## 1. Where things actually stand (14 Dec 2026)
+## 1. Where things actually stand (17 Dec 2026, main `35016f6`)
 
 | # | Artefact | Verified state | What it is **not** |
 |---|---|---|---|
 | 1 | Tiny Tapeout `tt_um_nce_neural_engine` | **Submission-ready.** INT8 DOT4, 3×2 tiles, SkyWater SKY130, 28.57 MHz / 35 ns. Main `gds` CI succeeded 13 Nov 2026 (precheck, gate-level test, `tt_submission` artifacts). Chip viewer live. | Not the full accelerator. The larger RTL is not in the Tiny Tapeout build; the SIMD8/regfile variant was 9–10× over the tile budget and was retired. |
-| 2 | Standalone int8 accelerator die (Phase C step 4, "phasec4") | **GDS produced** (230 MB, LibreLane on the primary EDA host, local3 config). Bit-exact simulation PASS at all levels (register MAC core 20,011 cycles; command core 15,012; AXI top 66 checks). **25 MHz setup timing closes at 40 ns on all corners — worst slack +4.211 ns (max_ss)**, nom_ss +4.850 ns, min_ss +5.464 ns, nom_tt +21.471 ns, max_ff +23.568 ns; setup WNS 0 on every corner. Magic DRC 0, KLayout DRC 0, Netgen LVS "Circuits match uniquely", LVS error count 0. Antenna 1 net / 1 pin. IR drop worst 0.44 mV (VGND) / 0.43 mV (VPWR, nom_tt). Power 34.2 mW. Die 5.448 mm². SRAM macros were **not** needed for 25 MHz closure. Draft PR #9 (step 3, accumulator pipeline) and draft PR #10 (step 4, one-entry elastic operand stage, commit `3896515`) — **nothing merged**; PR #8 config reverted to local3, also unmerged. | **Not full signoff.** I/O hold violations remain (worst −0.085 ns max_tt, −0.070 ns max_ff; register-to-register hold is positive on every corner, worst +0.094 ns). Slew violations 5,987 (max_ss); capacitance violations present on ss/tt corners. LibreLane exited with code 2 on the deferred hold checker only. A hold/slew repair iteration approved by the project lead on 14 Dec is running separately on the Mac — this programme does not touch that hardening work, and its results are not yet reported. Not a Tiny Tapeout submission. No pad ring / ESD. |
-| 3 | Full photonic accelerator (product) | Architecture intent defined: photonic route TFLN/PPLN via photonics foundry partner (Neuchâtel, under NDA, 2027 foundry kit in hand); die target 3 × 8 mm; PCIe Gen5 x16 carrier; lot of five packaged end-to-end optical links as the first packaged objective; 21 March 2027 MPW slot as the target slot. the project is accepted to the industry accelerator programme program (distribution channel for the software product). | **NOT fab-ready.** SerDes is a behavioural stub with no analog PHY/driver — a ~6,000× bandwidth gap against the product requirement. Photonics are analytic models with no hardware I/O; **no validated 400G PAM4**. No pad ring, no ESD, no seal ring. PCB is a skeleton (0 components; Megtron-7 material is a fab blocker). No packaging/fibre-attach partner secured. No GDS/sign-off package committed for the full product. |
+| 2 | Standalone int8 accelerator die (main `380e3d1`) | **Hold fixed structurally** with falling-edge boundary registers on the AXI payload inputs. Post-route **hold worst +0.0873 ns (nom_ff), 0 violations on all 9 corners; setup worst +6.3100 ns (max_ss)**; slew / cap / antenna / DRT / DRC / LVS / XOR all 0; IR drop 0.228 mV; power 26.81 mW (core only); GDS produced. Simulation PASS: AXI top 66, frontend 1006, CSR backend 48 checks. Corner table: `docs/fab_ready/SIGNOFF_CORNER_TABLE.md`. | **Not full signoff, not fab-ready.** The signoff SDC 0.5 ns minimum input delay is a **placeholder** until the PHY/carrier interface is fixed, and place-and-route ran with a PnR-only -1.1 ns minimum-input-delay override that is **not** in the signoff SDC — see the deviation note below. No pad ring / ESD / seal band, no DFT, no PHY/driver. Not a Tiny Tapeout submission. Earlier phasec4 timing numbers are **superseded** and must not be cited. |
+| 3 | Product die top, Die A (`nce_die_top`, main `a2cdbea`; core hardening `dieA_core2`, main `35016f6`) | Two-instance simulation PASS, 81 checks (ideal loopback framing only). Core-only hardening: **hold worst +0.0897 ns (max_ff), 0 violations on all 9 corners; setup worst +4.1955 ns (max_ss)**; slew / cap / fanout / antenna / DRT / DRC / LVS / XOR all 0; die 2.413 x 2.424 mm (5.851 mm2), 171,693 standard cells, 12,701 flops, 20.81% utilisation; GDS produced (243 MB); IR drop VPWR 35.08 mV / VGND 32.37 mV. Corner table: `docs/fab_ready/DIE_TOP_CORNER_TABLE.md`. | **Core only — overall gate FAIL / NOT fab-ready.** Pad ring / ESD / seal band are null (not implemented). Equivalence checking (EQY) was skipped. Power is unreconciled: 206.57 mW (STA) vs 142 mW (IR analysis). Hold margin at the ff corner is thin (~90 ps). Antenna pin warnings remain. Same placeholder-SDC / PnR-override deviation as row 2. No PHY/SerDes, no photonic measurement, no packaging, no ball map. |
+| 4 | Dual-die / full photonic accelerator (product) | Architecture intent defined: two product dies with a photonic bridge; photonic route TFLN/PPLN via the photonics foundry partner (under NDA, 2027 foundry kit in hand); lot of five packaged end-to-end optical links as a de-risk objective only. The project is accepted to the industry accelerator programme (distribution channel for the software product). | **NOT fab-ready.** No PHY/SerDes selected and no driver — no validated 400G PAM4. No photonic measurement. No pad ring / ESD / seal band, no DFT/CDC closure, no packaging partner or quote, no BGA-2500 ball map or substrate, and the budget envelope is **TBD** (D-05). No integrated chip exists. |
 
-**Superseded note:** the host-interface/SRAM note prepared for the external advisor on
-14 Dec 2026 describes the int8 die at its 13 Dec state (setup failing slow
-corners, worst −4.34 ns, closing near 22.5 MHz). Phase C step 4 later that
-day superseded that timing picture with the +4.211 ns all-corner setup
-closure above. Anyone reusing the external advisor note must update that paragraph
-first, or the bounded claim will be understated in one place and — worse —
-at risk of being overstated elsewhere.
+**Superseded note:** the phasec4 state cited in the 14 Dec 2026 version of
+this programme is superseded by rows 2 and 3 above. The
+PnR-only -1.1 ns hold lever (draft PR #40, hold -0.351 ns max_tt,
+375 violations) was likewise superseded by the structural
+boundary-register fix and PR #40 is closed unmerged. Anyone reusing older
+notes must update their timing paragraphs to rows 2-3 first, or the
+bounded claim will be wrong in one place and — worse — at risk of being
+overstated elsewhere.
+
+**Deviation note (applies to rows 2 and 3):** the signoff SDC minimum
+input delay of 0.5 ns is a placeholder contract, not a measured interface
+timing, until the PHY/carrier interface is fixed. Place-and-route used a
+PnR-only -1.1 ns minimum-input-delay override that is labelled in the
+PnR SDCs and is **not** present in the signoff SDC. Hold/setup numbers
+above are therefore proven against the placeholder contract only; they
+must be re-proven against the real interface timing before any external
+signoff claim.
 
 **External commitments that bound this programme** (context, not evidence of
 readiness): DOE SBIR/STTR Topic 2 pitch carries only the bounded int8 claim
@@ -56,7 +73,7 @@ decision gate in Section 5.
 
 | Owner | Role in this programme |
 |---|---|
-| **Project lead** | Founder & CEO; final decision on every gate; merge decisions (PRs #8/#9/#10); budget authority; PI on the DOE Topic 2 pitch. |
+| **Project lead** | Founder & CEO; final decision on every gate; merge decisions; budget authority; PI on the DOE Topic 2 pitch. |
 | **CTO** | CTO. System/digital architecture authority; host-interface and SerDes make-vs-license technical recommendation. |
 | **COO** | COO. Operations, supply chain, partner/slot logistics, programme tracking against these gates. |
 | **photonics foundry partner — foundry contacts** | TFLN/PPLN photonics foundry partner (under NDA). Stock dies, foundry kit, measurement route. |
@@ -81,33 +98,38 @@ unsigned LOI, or a partner's marketing material.
 
 ### G-01 — Digital core signoff (standalone int8 die → product digital core)
 
-- **Current state:** phasec4 GDS as in §1 row 2. Setup closed all corners at
-  25 MHz; DRC/LVS clean; antenna 1 net / 1 pin; IR drop and power reported.
-  Hold/slew repair iteration running separately on the Mac (not touched by
-  this programme). PRs #9/#10 draft, PR #8 unmerged; merge decision is
-  the project lead's.
-- **Gap:** (a) I/O hold −0.085 ns worst and 5,987 slew violations (max_ss),
-  plus capacitance violations on ss/tt, mean this is not yet full signoff
-  even for the standalone die. (b) The product digital core is not the
-  standalone die: it must integrate the host interface (G-03), SerDes/PHY
-  (G-04), photonic control, clocking/reset, DFT, and pad ring (G-02) at the
-  product die size (3 × 8 mm target) — a new floorplan and a new signoff,
-  not a re-label of phasec4. (c) Clocking strategy for the product (PLL vs.
-  external clock, clock domains, CDC) is not yet defined; the int8 core's
-  25 MHz closure says nothing about product clock rates. (d) Power integrity
-  beyond a single-corner IR-drop number (EM, power grid for the product
-  floorplan, decoupling) is not yet done.
+- **Current state:** standalone int8 top as in §1 row 2 (`380e3d1`) and
+  product die top core as in §1 row 3 (`dieA_core2`, main `35016f6`):
+  hold and setup closed on all 9 corners for both core tops, slew / cap /
+  antenna / DRT / DRC / LVS / XOR 0, GDS produced for both. The phasec4
+  hold/slew failure state is superseded.
+- **Gap:** (a) Both closures are against the placeholder 0.5 ns signoff
+  SDC with a PnR-only -1.1 ns override (deviation note in §1); neither is
+  full signoff against a real PHY/carrier interface. (b) Die A core open
+  items: equivalence checking (EQY) skipped; power unreconciled
+  (206.57 mW STA vs 142 mW IR analysis); hold margin thin at the ff
+  corner (~90 ps, +0.0897 ns max_ff); antenna pin warnings remain.
+  (c) The product digital core must still integrate SerDes/PHY (G-04),
+  photonic control, clocking/reset, DFT/CDC, and pad ring / ESD / seal
+  band (G-02) — a new floorplan and a new signoff, not a re-label of
+  either core top. (d) Clocking strategy for the product (PLL vs.
+  external clock, clock domains, CDC) is not yet closed; core-top closure
+  says nothing about product clock rates. (e) Power integrity beyond the
+  reported IR numbers (EM, product power grid, decoupling) is not yet
+  done, and the Die A power discrepancy in (b) must be reconciled first.
 - **Owner:** ASIC / physical-design lead (role TBD), under the CTO (CTO);
   the project lead owns merge decisions.
 - **Gate / exit criteria:**
-  1. Hold/slew repair results reported with the same corner table as
-     phasec4; setup closure protected (worst slack still positive on every
-     corner) — or an explicit, recorded decision by the project lead to accept a stated
-     residual.
-  2. Antenna and capacitance violations at zero, or each residual waived in
-     writing with a named risk owner.
-  3. Merge decision on PRs #9/#10 (and disposition of PR #8) taken by the project lead;
-     merged state is the only state future claims may cite.
+  1. Hold/setup/slew/cap/antenna corner tables for both core tops on
+     main (`docs/fab_ready/SIGNOFF_CORNER_TABLE.md`,
+     `docs/fab_ready/DIE_TOP_CORNER_TABLE.md`) — done for the placeholder
+     contract; to be re-proven against real interface timing, with the
+     PnR-only override removed or formally waived in writing.
+  2. EQY equivalence run (not skipped) and Die A power reconciled
+     (STA vs IR analysis) with the method recorded; antenna pin warnings
+     cleared or waived in writing with a named risk owner.
+  3. Merged state on main is the only state future claims may cite;
+     superseded levers (e.g. PR #40) stay closed unmerged.
   4. For the product core: full signoff report set (STA all corners
      setup+hold, DRC, LVS, antenna, IR drop/EM, power) on the integrated
      floorplan, archived per G-09.
@@ -116,8 +138,10 @@ unsigned LOI, or a partner's marketing material.
 
 ### G-02 — Pad ring, ESD, seal ring, and die finishing
 
-- **Current state:** none. Neither the standalone int8 die nor the product
-  has a pad ring, ESD protection, or seal ring.
+- **Current state:** none. Neither core top (§1 rows 2-3) nor the product
+  has a pad ring, ESD protection, or seal band — all null in the current
+  hardening runs. The BGA-2500 ball map and substrate for the dual-die
+  product do not exist yet and are on the product critical path.
 - **Gap:** Without a pad ring there is no defined way to get signals, power,
   and ground on/off the die; without ESD structures the die is not
   manufacturable/handlable as a product; without a seal ring and scribe/
@@ -161,7 +185,7 @@ unsigned LOI, or a partner's marketing material.
   both the die and the board. (c) Firmware/driver contract (register map,
   interrupt/completion model, error handling, boot) does not exist.
   (d) Memory architecture for the product (SRAM macros vs. flop regfile) is
-  open: phasec4 closed timing **without** SRAM macros, so SRAM is no longer
+  open: the standalone int8 core closed timing **without** SRAM macros, so SRAM is no longer
   a timing-closure necessity for the int8 core, but product buffers may
   still favour macros on area/power — that is now an optimisation decision,
   not a rescue plan, and must be argued on product numbers.
@@ -180,9 +204,10 @@ unsigned LOI, or a partner's marketing material.
 
 ### G-04 — SerDes / PHY: make vs. license (ASIC design partner / SkyWater route)
 
-- **Current state:** Behavioural stub only. No analog PHY, no driver, no
-  bandwidth — a ~6,000× gap between the stub and the product requirement.
-  This is the single largest technical gap in the product.
+- **Current state:** No PHY/SerDes selected, no analog PHY, no driver.
+  Behavioural/ideal-loopback models only. This is the single largest
+  technical gap in the product, and it is why the §1 signoff SDC remains
+  a placeholder.
 - **Gap:** A product-rate SerDes/PHY is an analog/mixed-signal hard macro
   with its own process, voltage, pad, ESD, clocking (PLL/CDR), and
   qualification requirements. Options are not yet evaluated on evidence:
@@ -223,8 +248,8 @@ unsigned LOI, or a partner's marketing material.
   analytic models with no hardware I/O. **No validated 400G PAM4** — this
   must be stated wherever the product is described.
 - **Gap:** (a) Stock-die availability, specification, and measurement
-  results are not yet in hand — a chase draft to photonics foundry partner was prepared 7 Dec
-  and not sent; the stock-lot reply is still awaited. (b) No measured
+  results are not yet in hand; no photonic measurement exists yet and
+  partner replies are still awaited. (b) No measured
   modulator/detector data (bandwidth, Vπ, insertion loss, extinction,
   linearity) exists in the project's record, so the link budget is analytic.
   (c) The 21 March 2027 MPW slot is a target, not a booked, paid, and
@@ -252,7 +277,7 @@ unsigned LOI, or a partner's marketing material.
 
 ### G-06 — Packaging and fibre attach (lot of five)
 
-- **Current state:** No packaging/fibre-attach partner. This is recorded as
+- **Current state:** No packaging/fibre-attach partner and no packaging quote. BGA-2500 ball map / substrate also open (G-02). This is recorded as
   urgently needed for five packaged end-to-end optical links (the DOE Topic 2
   objective: packaging/fibre-attach scale-up, lot of five, 4-of-5 first-pass
   yield target approved by the project lead 13 Dec 2026).
@@ -269,8 +294,7 @@ unsigned LOI, or a partner's marketing material.
   (D-03).
 - **Gate / exit criteria:**
   1. Partner profile agreed (capabilities: optical fibre attach, die attach
-     technology matching G-02, test) — the question already posed to John
-     Davis.
+     technology matching G-02, test).
   2. Partner selected and engaged under NDA with a written statement of
      work: package design, assembly flow, fibre attach, test, yield
      criteria for the lot of five, cost and schedule **as quoted**.
@@ -314,10 +338,10 @@ unsigned LOI, or a partner's marketing material.
 ### G-08 — Verification and CI
 
 - **Current state:** Bit-exact simulation against golden models is the
-  established practice and is working: phasec4 passed register-core,
-  command-core, and AXI-top checks; Tiny Tapeout CI (precheck, gate-level
-  test, docs) is green; PR #7 CI succeeded across gds/precheck/gl_test/test/
-  docs. Verilator lint shows only benign warnings on the tile.
+  established practice and is working: standalone int8 sim PASS (AXI top
+  66, frontend 1006, CSR backend 48 checks) and Die A two-instance sim
+  PASS (81 checks, ideal loopback). Equivalence checking (EQY) on the
+  Die A core was skipped; DFT is not started and CDC closure is open.
 - **Gap:** (a) Verification is unit/block-level and golden-model-based; there
   is no documented product-level verification plan (host → DMA → accelerator
   → SerDes → photonics model → completion), no coverage model, and no
@@ -327,7 +351,7 @@ unsigned LOI, or a partner's marketing material.
   not yet part of the flow. (c) DFT (scan, BIST, test access for packaged
   parts, G-06) is undefined — a packaged lot of five without a test strategy
   cannot demonstrate the 4-of-5 yield target. (d) CI does not yet gate on
-  the signoff criteria in G-01 (hold/slew/antenna regressions would not be
+  the signoff criteria in G-01 (hold/setup/slew/antenna regressions would not be
   caught automatically on every change). (e) Firmware/driver verification
   against the register map (G-03) does not exist.
 - **Owner:** Verification lead (role TBD); ASIC lead for DFT insertion.
@@ -346,9 +370,10 @@ unsigned LOI, or a partner's marketing material.
 
 ### G-09 — GDS / signoff archival and reproducibility
 
-- **Current state:** Partial. The local3 GDS was archived with hashes; the
-  phasec4 GDS (230 MB) and its metrics exist from the Mac run; PR #7
-  corrected the delivery manifest. But no GDS/sign-off package for the full
+- **Current state:** Partial. Corner tables and metrics for the
+  standalone int8 top (`380e3d1`) and Die A core (`dieA_core2`, GDS
+  243 MB) are on main; full artefact archival with hashes is not yet
+  complete. But no GDS/sign-off package for the full
   product is committed, the `mzm_with_pads` photonics GDS is local-only and
   uncommitted, and binary artefacts of this size do not belong in the public
   repo without a deliberate policy.
@@ -367,9 +392,9 @@ unsigned LOI, or a partner's marketing material.
   1. Archive manifest template adopted: commit hash, tool/PDK/kit versions,
      configuration, corner table, DRC/LVS/antenna/IR/power reports, and
      SHA-256 for every artefact.
-  2. phasec4 archived to that standard (retroactively), including the
-     hold/slew repair run when it reports — so the current bounded claim is
-     reproducible, not just reported.
+  2. Both current core tops (`380e3d1`, `dieA_core2`) archived to that
+     standard — so the current bounded claims are reproducible, not just
+     reported.
   3. Public-vs-confidential boundary written down and enforced (NDA material
      excluded from public artefacts; check before any push — coordinator
      integrates, this programme does not push).
@@ -380,9 +405,10 @@ unsigned LOI, or a partner's marketing material.
 
 ### G-10 — Cross-cutting: power, clocking, reliability, and product definition
 
-- **Current state:** Int8 core power 34.2 mW and IR drop are measured for
-  the standalone die only. No product power budget, clocking architecture,
-  thermal envelope, or reliability/qualification plan exists.
+- **Current state:** Standalone int8 core power 26.81 mW (core only);
+  Die A core power unreconciled (206.57 mW STA vs 142 mW IR analysis).
+  No product power budget, clocking architecture, thermal envelope, or
+  reliability/qualification plan exists. Budget envelope TBD (D-05).
 - **Gap:** Product power (digital + PHY + modulator drive + thermal control
   of photonics, if any) drives G-02 power pads, G-06 package thermal design,
   and G-07 power delivery — none can close without it. Clocking (reference,
@@ -421,7 +447,7 @@ Phase 0 — Decide (this quarter)
   D-04 Host/PCIe architecture ──┤
   D-05 Budget envelope ─────────┘
   G-09 Archival standard (start now, no dependencies)
-  G-01 hold/slew repair report + PR merge decision (running separately)
+  G-01 core-top hold/setup closed (rows 2-3); EQY + power reconciliation open
 
 Phase 1 — Characterise and specify
   G-05 photonics foundry partner stock-die measurement ──► measured link budget
@@ -459,13 +485,13 @@ package footprint.
 
 **Explicit non-goals / anti-patterns:**
 
-- Do not re-label phasec4 or the Tiny Tapeout tile as the product.
+- Do not re-label either core top or the Tiny Tapeout tile as the product.
 - Do not start product floorplanning around a placeholder PHY and call the
   result a schedule; the PHY is the schedule (G-04).
 - Do not promise the March 2027 slot externally until G-05 gate 4 is met.
 - Do not put NDA material (photonics foundry partner kit, partner quotes) in the public repo.
-- Do not merge PRs #8/#9/#10 by default; merge is the project lead's decision with the
-  hold/slew report in hand.
+- Do not merge superseded hold levers (PR #40 closed unmerged); claims
+  cite main only.
 
 ---
 
@@ -525,7 +551,7 @@ from the partner first.
 
 ### D-05 — Budget envelope
 
-- **Decision:** Total envelope and its allocation across PHY licence/
+- **Decision (envelope TBD — not yet set):** Total envelope and its allocation across PHY licence/
   engagement (D-01), foundry/MPW (D-02), packaging (D-03), carrier
   fabrication (G-07), advisor engagement (the external advisor at $1,000/hr, scope
   TBD), and contingency.
@@ -552,10 +578,12 @@ from the partner first.
 
 ### D-07 — Merge and claim decisions (standing)
 
-- **Decision:** PRs #9/#10 merge (and PR #8 disposition) once the hold/slew
-  repair reports; wording of any external claim derived from §1.
+- **Decision:** wording of any external claim derived from §1; disposition
+  of superseded work (PR #40 closed unmerged as superseded by the
+  boundary-register fix).
 - **Rule:** claims cite archived evidence (G-09) at exactly the strength
-  measured — setup-closed is not signoff, analytic photonics is not
+  measured — core-top timing closure under a placeholder SDC is not
+  product signoff, analytic photonics is not
   validated 400G PAM4, unsigned LOIs are not signed, industry accelerator programme
   acceptance is included in the project pitches as the project lead directed 11 Dec 2026.
 
@@ -590,23 +618,25 @@ the following are true and archived per G-09:
 11. the project lead's written sign-off at the Phase 3 tape-out readiness review.
 
 Until then, the correct external statement remains the split claim in §1:
-Tiny Tapeout tile submission-ready; standalone int8 die GDS produced with
-25 MHz setup closed all corners (+4.211 ns worst) and DRC/LVS clean, I/O
-hold (−0.085 ns worst) and slew (5,987 max_ss) repairs in progress; **full
-photonic accelerator not fab-ready**, with this programme as the route to
-close the gap.
+Tiny Tapeout tile submission-ready; standalone int8 core (`380e3d1`) and
+Die A core (`dieA_core2`, main `35016f6`) GDS produced with hold/setup
+closed on all 9 corners under a placeholder signoff SDC (PnR-only -1.1 ns
+override deviation noted in §1), pad/ESD/seal null, EQY skipped and Die A
+power unreconciled; **dual-die / full photonic accelerator not
+fab-ready** — no PHY/SerDes selected, no photonic measurement, no
+packaging partner/quote, no BGA-2500 ball map/substrate, DFT/CDC open,
+budget envelope TBD — with this programme as the route to close the gap.
 
 ---
 
 ## 7. Sources
 
-- `~/memory/topics/asic-eda.md` — ASIC readiness history, Phase C steps 1–4,
-  EDA hosts (read 14 Dec 2026).
-- `~/workspace/proactivity/PhaseC_Step4_Result_Dec14_2026.md` — phasec4
-  corner table, DRC/LVS, antenna, slew, IR drop, power, PRs #9/#10.
-- `~/workspace/your_files/the project_Host_Interface_SRAM_Note_John_Davis_Dec2026.md`
-  — host-interface proposal, the external advisor decisions, die/carrier/packaging
-  targets (timing paragraph superseded by phasec4, see §1).
+- `docs/fab_ready/SIGNOFF_CORNER_TABLE.md` — standalone int8 corner table
+  (boundary-register fix, `380e3d1`).
+- `docs/fab_ready/DIE_TOP_CORNER_TABLE.md` — Die A core corner table
+  (`dieA_core2`, main `35016f6`).
+- Host-interface proposal and external-advisor decision notes (timing
+  paragraphs superseded by §1 rows 2-3).
 - Programme scope and claim split as directed by the project lead, 14 Dec 2026.
 - No partner costs or partner dates are cited, because none have been
   quoted; the external advisor's $1,000/hr rate and the 21 March 2027 MPW target slot

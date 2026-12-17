@@ -1,0 +1,54 @@
+pin_or_group,width,dir,serial_bridge_lot,product_bump_full,product_bump_serialised,notes
+clk_i,1,in,direct_pad,direct_bump,direct_bump,45-55% duty at pad TARGET
+rst_ni,1,in,direct_pad,direct_bump,direct_bump,async assert sync deassert
+role_host_i,1,in,direct_pad_strap,direct_bump_strap,direct_bump_strap,static strap
+s_axi_awaddr_i,32,in,serialised_bridge,substrate_bump,serialised_bridge,Class F boundary-registered
+s_axi_awprot_i,3,in,serialised_bridge,substrate_bump,serialised_bridge,Class F
+s_axi_awvalid_i,1,in,serialised_bridge,substrate_bump,serialised_bridge,tie low target role
+s_axi_awready_o,1,out,serialised_bridge,substrate_bump,serialised_bridge,held low target role
+s_axi_wdata_i,32,in,serialised_bridge,substrate_bump,serialised_bridge,Class F
+s_axi_wstrb_i,4,in,serialised_bridge,substrate_bump,serialised_bridge,Class F
+s_axi_wvalid_i,1,in,serialised_bridge,substrate_bump,serialised_bridge,
+s_axi_wready_o,1,out,serialised_bridge,substrate_bump,serialised_bridge,
+s_axi_bresp_o,2,out,serialised_bridge,substrate_bump,serialised_bridge,
+s_axi_bvalid_o,1,out,serialised_bridge,substrate_bump,serialised_bridge,
+s_axi_bready_i,1,in,serialised_bridge,substrate_bump,serialised_bridge,
+s_axi_araddr_i,32,in,serialised_bridge,substrate_bump,serialised_bridge,Class F
+s_axi_arprot_i,3,in,serialised_bridge,substrate_bump,serialised_bridge,Class F
+s_axi_arvalid_i,1,in,serialised_bridge,substrate_bump,serialised_bridge,
+s_axi_arready_o,1,out,serialised_bridge,substrate_bump,serialised_bridge,
+s_axi_rdata_o,32,out,serialised_bridge,substrate_bump,serialised_bridge,
+s_axi_rresp_o,2,out,serialised_bridge,substrate_bump,serialised_bridge,
+s_axi_rvalid_o,1,out,serialised_bridge,substrate_bump,serialised_bridge,
+s_axi_rready_i,1,in,serialised_bridge,substrate_bump,serialised_bridge,
+irq_o,1,out,direct_pad,direct_bump,direct_bump,level active-high
+cpu_stall_o,1,out,direct_pad,direct_bump,direct_bump,DMA-busy interlock
+mem_req_valid_o,1,out,tie_off_internal,substrate_bump,tie_off_internal,DMA staging via MMIO in serial routes
+mem_req_write_o,1,out,tie_off_internal,substrate_bump,tie_off_internal,
+mem_req_addr_o,32,out,tie_off_internal,substrate_bump,tie_off_internal,
+mem_req_wdata_o,32,out,tie_off_internal,substrate_bump,tie_off_internal,
+mem_req_ready_i,1,in,tie_off_low,substrate_bump,tie_off_low,
+mem_rsp_valid_i,1,in,tie_off_low,substrate_bump,tie_off_low,Class F if used
+mem_rsp_rdata_i,32,in,tie_off_low,substrate_bump,tie_off_low,Class F if used
+mem_rsp_error_i,1,in,tie_off_low,substrate_bump,tie_off_low,Class F if used
+link_tx_o,1,out,direct_pad,direct_bump,direct_bump,digital framing lane; PHY beyond pin
+link_rx_i,1,in,direct_pad,direct_bump,direct_bump,digital framing lane; PHY beyond pin
+link_busy_o,1,out,direct_pad,direct_bump,direct_bump,role-muxed status
+link_timeout_o,1,out,direct_pad,direct_bump,direct_bump,host role only
+link_crc_error_o,1,out,direct_pad,direct_bump,direct_bump,
+link_dropped_o,1,out,direct_pad,direct_bump,direct_bump,target role only
+
+# added physical pins (not in the 264 logical signal pins),,,,,,
+BR_TX_P/BR_TX_N,2,out,direct_pad_diff,not_used,direct_bump_diff,bridge electrical standard TBD; not a gpiov2 claim
+BR_RX_P/BR_RX_N,2,in,direct_pad_diff,not_used,direct_bump_diff,bridge electrical standard TBD
+PHY_TX pairs baseline 2x200G/dir,4,out,not_in_lot,direct_bump_diff,direct_bump_diff,fallback 4x100G needs 8; PHY not selected
+PHY_RX pairs baseline 2x200G/dir,4,in,not_in_lot,direct_bump_diff,direct_bump_diff,fallback 4x100G needs 8; PHY not selected
+PHY_REFCLK_P/N,2,in,not_in_lot,direct_bump_diff,direct_bump_diff,jitter TARGET in interface spec
+DFT_RESERVE_0..5,6,mixed,ring_slot_reserved,bump_reserved,bump_reserved,function freezes with DFT architecture; tie-off until then
+VCCD (core supply),8,power,clamped_pad_2_per_side,bump_x16,bump_x16,serial count 8; product count in notes
+VSSD (core ground),8,ground,clamped_pad_2_per_side,bump_x16,bump_x16,serial count 8; product count in notes
+VDDIO (IO supply),4,power,clamped_pad_1_per_side,bump_x8,bump_x8,serial count 4; product count in notes
+VSSIO (IO ground),4,ground,clamped_pad_1_per_side,bump_x8,bump_x8,serial count 4; product count in notes
+VDD_PHY/VSS_PHY reserve,0,power,not_in_lot,bump_x16_reserved,bump_x16_reserved,8+8 reserved; PHY power unknown
+VDD_AUX/VSS_AUX reserve,0,power,not_in_lot,bump_x8_reserved,bump_x8_reserved,4+4 reserved
+corner cells,4,corner,ring_corner,not_applicable,not_applicable,ef_io corner baseline

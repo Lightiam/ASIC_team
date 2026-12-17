@@ -1,0 +1,138 @@
+{
+  "//": "PREPARED, NOT RUNNABLE, NOT RUN. Chip-flow config for the serial-bridge lot ring (49 cells) from docs/fab_ready/PIN_ALLOCATION_G02.md. Blockers before any run: wrapper RTL rtl/top/nce_die_chip_top.sv does not exist (nce_die_top + bridge integration + ring cells), differential bridge IO cell not selected, sky130A supplies no PAD_* defaults and no KLAYOUT_SEALRING_SCRIPT, VDDA/VSSA handling unconfirmed, PDN strap termination on VCCD/VSSD pads unresolved. Do not quote any number from this file as placement evidence. Dual/full photonic NOT fab-ready.",
+  "meta": {
+    "version": 2,
+    "flow": "Chip"
+  },
+  "DESIGN_NAME": "nce_die_chip_top",
+  "PDK": "sky130A",
+  "STD_CELL_LIBRARY": "sky130_fd_sc_hd",
+  "CLOCK_PERIOD": 40.0,
+  "CLOCK_PORT": "pad_clk",
+  "//files": "VERILOG_FILES = dieA_padband1 closure (29 files) + bridge + wrapper TBD. Wrapper path listed so the gap is explicit; file does not exist yet.",
+  "VERILOG_FILES": [
+    "dir::../../rtl/host_if/lr_pad_bridge.v",
+    "dir::../../rtl/top/nce_die_chip_top.sv"
+  ],
+  "//sdc": "Signoff SDC must be the adopted boundary-timing contract (INTERFACE_BOUNDARY_TIMING_SPEC.md section 4: 2.0 ns guaranteed external minimum replacing 0.5 ns placeholder, -1.1 ns PnR override retired) with pad-cell arcs, gated on the section 4.3 STA re-run. No chip SDC is supplied here because pad liberty wiring is unverified.",
+  "FP_SIZING": "absolute",
+  "DIE_AREA": [
+    0,
+    0,
+    2413,
+    2424
+  ],
+  "//core": "271 um/side band: 210.965 um pad height + 60 um edge/seal placeholder. 250 um reserved band is 21 um short for this cell; see PIN_ALLOCATION_G02.md section 2.",
+  "CORE_AREA": [
+    271,
+    271,
+    2142,
+    2153
+  ],
+  "PL_TARGET_DENSITY_PCT": 40,
+  "GRT_ADJUSTMENT": 0.4,
+  "GRT_ALLOW_CONGESTION": true,
+  "VDD_NETS": [
+    "VCCD"
+  ],
+  "GND_NETS": [
+    "VSSD"
+  ],
+  "PAD_SOUTH": [
+    "u_pad_clk",
+    "u_pad_rst_n",
+    "u_pad_role_host",
+    "u_pad_br_rx_p",
+    "u_pad_br_rx_n",
+    "u_pad_vccd_south_0",
+    "u_pad_vccd_south_1",
+    "u_pad_vssd_south_0",
+    "u_pad_vssd_south_1",
+    "u_pad_vddio_south_0",
+    "u_pad_vssio_south_0"
+  ],
+  "PAD_EAST": [
+    "u_pad_link_tx",
+    "u_pad_link_rx",
+    "u_pad_br_tx_p",
+    "u_pad_br_tx_n",
+    "u_pad_vccd_east_0",
+    "u_pad_vccd_east_1",
+    "u_pad_vssd_east_0",
+    "u_pad_vssd_east_1",
+    "u_pad_vddio_east_0",
+    "u_pad_vssio_east_0"
+  ],
+  "PAD_NORTH": [
+    "u_pad_irq",
+    "u_pad_cpu_stall",
+    "u_pad_link_busy",
+    "u_pad_link_timeout",
+    "u_pad_link_crc_error",
+    "u_pad_link_dropped",
+    "u_pad_vccd_north_0",
+    "u_pad_vccd_north_1",
+    "u_pad_vssd_north_0",
+    "u_pad_vssd_north_1",
+    "u_pad_vddio_north_0",
+    "u_pad_vssio_north_0"
+  ],
+  "PAD_WEST": [
+    "u_pad_dft_reserve_0",
+    "u_pad_dft_reserve_1",
+    "u_pad_dft_reserve_2",
+    "u_pad_dft_reserve_3",
+    "u_pad_dft_reserve_4",
+    "u_pad_dft_reserve_5",
+    "u_pad_vccd_west_0",
+    "u_pad_vccd_west_1",
+    "u_pad_vssd_west_0",
+    "u_pad_vssd_west_1",
+    "u_pad_vddio_west_0",
+    "u_pad_vssio_west_0"
+  ],
+  "PAD_CORNER": [
+    "sky130_ef_io__corner_pad"
+  ],
+  "PAD_FILLERS": [
+    "sky130_ef_io__com_bus_slice_20um",
+    "sky130_ef_io__com_bus_slice_10um",
+    "sky130_ef_io__com_bus_slice_5um",
+    "sky130_ef_io__com_bus_slice_1um"
+  ],
+  "PAD_EDGE_SPACING": 60.0,
+  "PAD_SITE_NAME": "sky130_ef_io_site",
+  "PAD_CORNER_SITE_NAME": "sky130_ef_io_corner_site",
+  "PAD_FAKE_SITES": {
+    "sky130_ef_io_site": [
+      1.0,
+      210.965
+    ],
+    "sky130_ef_io_corner_site": [
+      1.0,
+      204.0
+    ]
+  },
+  "PAD_LEFS": [
+    "pdk_dir::libs.ref/sky130_fd_io/lef/sky130_ef_io.lef",
+    "pdk_dir::libs.ref/sky130_fd_io/lef/sky130_fd_io.lef"
+  ],
+  "PAD_GDS": [
+    "pdk_dir::libs.ref/sky130_fd_io/gds/sky130_ef_io.gds",
+    "pdk_dir::libs.ref/sky130_fd_io/gds/sky130_fd_io.gds"
+  ],
+  "PAD_VERILOG_MODELS": [
+    "pdk_dir::libs.ref/sky130_fd_io/verilog/sky130_ef_io.v"
+  ],
+  "PAD_SPICE_MODELS": [
+    "pdk_dir::libs.ref/sky130_fd_io/spice/sky130_fd_io.spice"
+  ],
+  "PAD_CDLS": [
+    "pdk_dir::libs.ref/sky130_fd_io/cdl/sky130_ef_io.cdl"
+  ],
+  "RUN_LINTER": true,
+  "LINTER_INCLUDE_PDK_MODELS": true,
+  "RUN_KLAYOUT_DRC": true,
+  "RUN_MAGIC_DRC": true,
+  "RUN_LVS": true
+}

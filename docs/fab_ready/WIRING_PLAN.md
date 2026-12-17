@@ -15,12 +15,18 @@ RX reverse: fibre -> photodiode -> TIA -> PHY RX -> CDC -> core.
 Control: bias, thermal, external CW laser first, DFT/JTAG.
 
 ## Evidence today (2026-12-16)
-- Digital core post-route: setup +4.6947 ns max_ss; slew/cap/antenna/
-  DRT/DRC/LVS/XOR 0; IR 0.159 mV. Hold -0.3700 ns max_tt,
-  -0.1848 ns max_ss (PnR-only min input delay -0.3 ns; signoff SDC
-  unchanged). Hold negative in 6 corners: NOT full signoff.
-  Quote worst per corner from the whole corner table; superseded
-  figures must not go external.
+- Digital core post-route (lever Q full flow): setup +4.7293 ns
+  max_ss, closes all 9 corners; slew/cap/antenna/DRT/
+  DRC/LVS/XOR 0;
+  IR 0.160 mV; power 26.43 mW. Hold -0.3506 ns max_tt,
+  -0.1467 ns max_ss (PnR-only min input delay -1.1 ns; signoff SDC
+  unchanged at 0.5 ns). Hold negative in 6 of 9 corners,
+  input-port only, register-to-register clean: NOT full signoff.
+  Full table: docs/fab_ready/SIGNOFF_CORNER_TABLE.md. Quote worst
+  per corner; superseded lever P figures must not go external.
+- Lane CDC FIFO: simulation PASS 65 checks, 64 words in order
+  across unrelated clocks, lint clean (2026-12-16). Block-level
+  evidence only; not integrated, not CDC signoff.
 - Bridge/host/firmware: simulation/mock evidence only.
 - PHY/driver: no part selected, no quote. Enquiry is partner-neutral,
   not sent; recipient is an owner decision.

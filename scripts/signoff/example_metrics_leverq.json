@@ -1,0 +1,42 @@
+{
+  "design": "nce_axi_int8_top (standalone int8 die, not full photonic accelerator)",
+  "run": "lever Q (PnR-only min input delay -1.1 ns, full flow 2026-12-16)",
+  "clock_period_ns": 40.0,
+  "setup_slack_ns": {
+    "max_ss_100C_1v60": 4.7293, "max_tt_025C_1v80": 23.0455,
+    "max_ff_n40C_1v95": 29.3155, "nom_ss_100C_1v60": 4.9776,
+    "nom_tt_025C_1v80": 23.2547, "nom_ff_n40C_1v95": 29.5896,
+    "min_ss_100C_1v60": 5.2379, "min_tt_025C_1v80": 23.4497,
+    "min_ff_n40C_1v95": 29.8141
+  },
+  "hold_slack_ns": {
+    "max_ss_100C_1v60": -0.1467, "max_tt_025C_1v80": -0.3506,
+    "max_ff_n40C_1v95": -0.2329, "nom_ss_100C_1v60": 0.1350,
+    "nom_tt_025C_1v80": -0.1560, "nom_ff_n40C_1v95": -0.0867,
+    "min_ss_100C_1v60": 0.3609, "min_tt_025C_1v80": -0.0048,
+    "min_ff_n40C_1v95": 0.0280
+  },
+  "drc_violations": {"reported": 0},
+  "lvs_match": true,
+  "lvs_error_count": 0,
+  "antenna_nets": 0,
+  "antenna_pins": 0,
+  "slew_violations": {"reported": 0},
+  "cap_violations": {"reported": 0},
+  "ir_drop_worst_mv": 0.160,
+  "ir_drop_limit_mv": 50.0,
+  "power_mw": 26.43,
+  "power_limit_mw": null,
+  "pad_ring_present": null,
+  "esd_present": null,
+  "seal_ring_present": null,
+  "notes": [
+    "Source: lever Q full-flow run metrics, post-route STA, worst per corner, all 9 corners. Signoff SDC unchanged: min input delay stays 0.5 ns there; -1.1 ns is a PnR-only override in int8_pnr.sdc. One variable changed from lever P (-0.3 ns).",
+    "Hold: worst -0.3506 ns max_tt, -0.1467 ns max_ss, input-port only, register-to-register clean at every corner; negative in 6 of 9 corners, 375 hold violations.",
+    "Setup worst +4.7293 ns max_ss, closes at every corner. Slew 0, cap 0, antenna 0/0, detailed-route violations 0.",
+    "IR limit 50 mV is an EXAMPLE placeholder to confirm per supply/design, not a foundry limit. Power limit not set: null, therefore FAIL.",
+    "Pad ring / ESD / seal ring: not evidenced for the integrated product -> null -> FAIL.",
+    "Supersedes lever P (-0.3700 ns max_tt / -0.1848 ns max_ss), Iteration N and phasec4 figures; do not cite those as current.",
+    "Expected result: overall NOT FAB-READY. A PASS here would be a bug."
+  ]
+}

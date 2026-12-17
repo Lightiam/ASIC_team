@@ -51,3 +51,14 @@ set_timing_derate -late  1.05
 # cap 288 -> 59, antenna 3/3 -> 2/2, power 26.64 mW, DRT 0.
 # Full signoff NOT claimed: slew/cap/hold violations remain.
 set_max_transition 1.0 [current_design]
+
+# PNR-only min input-delay tightening (hold lever, Dec 16 2026).
+# Signoff SDC (int8.sdc) is unchanged: min input delay stays 0.5 ns
+# there, so signoff STA still measures against 0.5 ns. This later
+# PnR-only override replaces the 0.5 ns min input delay above with
+# -0.3 ns for every non-clock input (rst_ni included: its removal
+# check is the worst baseline hold path, -0.665 ns max_ss, with
+# reg-to-reg hold clean). PnR hold repair therefore targets a
+# requirement 0.8 ns stricter than signoff on input-port paths.
+# Max input delay (4.0 ns) and output delays are untouched.
+set_input_delay -clock clk_i -min -0.3 [all_inputs -no_clocks]

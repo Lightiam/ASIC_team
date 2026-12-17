@@ -333,6 +333,16 @@ module nce_x2_tfln_node #(
     assign a_rx = PIC_LOOPBACK ? b_tx : pic_a_rx_i;
     assign b_rx = PIC_LOOPBACK ? a_tx : pic_b_rx_i;
 
+    // The die-select bit is node routing, not part of the far die register
+    // map: clear it before tunnelling, or the far die exact-match CSR
+    // decode returns SLVERR for every die B transaction.
+    logic [31:0] die_b_write_addr;
+    logic [31:0] die_b_read_addr;
+    assign die_b_write_addr =
+        host_write_addr & ~(32'd1 << DIE_SELECT_BIT);
+    assign die_b_read_addr =
+        host_read_addr & ~(32'd1 << DIE_SELECT_BIT);
+
     nce_tfln_link_initiator #(
         .RESPONSE_TIMEOUT (RESPONSE_TIMEOUT)
     ) u_link_initiator (
@@ -341,14 +351,14 @@ module nce_x2_tfln_node #(
 
         .write_valid_i    (die_b_write_valid),
         .write_ready_o    (die_b_write_ready),
-        .write_addr_i     (host_write_addr),
+        .write_addr_i     (die_b_write_addr),
         .write_data_i     (host_write_data),
         .write_strb_i     (host_write_strb),
         .write_error_o    (die_b_write_error),
 
         .read_valid_i     (die_b_read_valid),
         .read_ready_o     (die_b_read_ready),
-        .read_addr_i      (host_read_addr),
+        .read_addr_i      (die_b_read_addr),
         .read_data_o      (die_b_read_data),
         .read_error_o     (die_b_read_error),
 

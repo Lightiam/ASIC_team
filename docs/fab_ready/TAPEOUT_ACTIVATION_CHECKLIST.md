@@ -237,7 +237,7 @@ Go criteria (all required): A2–A5 PROVEN on frozen config; B1–B3,
 B6–B12 PROVEN or written risk acceptance under I3; C1–C3 PROVEN;
 for the full product also D1–D9 and E1–E7 PROVEN or risk-accepted;
 F1–F4 closed; G1–G6 complete; H1–H5 clean; I4 = GO.
-Anything else is NO-GO or a explicitly risk-accepted exception —
+Anything else is NO-GO or an explicitly risk-accepted exception —
 never a silent pass.
 
 ## 14. Submission package manifest (template)

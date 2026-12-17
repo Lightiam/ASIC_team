@@ -24,7 +24,12 @@
 //     registers on the payload inputs, matching the payload-timing
 //     contract of the hardened standalone top: payload stable by the
 //     falling edge of the cycle in which VALID is asserted, clk_i duty
-//     cycle near 50%.
+//     cycle near 50%. The DMA mem_rsp_* response inputs carry the same
+//     contract (stable by the falling edge of the response cycle) and
+//     are boundary-registered the same way; without that register the
+//     mem_rsp_rdata_i input paths were the only hold violations in the
+//     first hardening run of this top (136 violations, worst -0.319 ns
+//     max_tt, reg-to-reg clean).
 //   - local compute core with integrated host interface (interrupt, DMA
 //     memory port, CPU-stall interlock): nce_axi_host_if_top, which wraps
 //     the int8 command core and CSR register map unchanged.
@@ -94,6 +99,8 @@ module nce_die_top #(
 
     // DMA memory port (abstract req/rsp; adapter is external).
     // Tie mem_req_ready_i / mem_rsp_valid_i low if unused.
+    // mem_rsp_* must be stable by the falling edge of the response
+    // cycle (boundary-register contract, see header).
     output logic         mem_req_valid_o,
     output logic         mem_req_write_o,
     output logic [31:0]  mem_req_addr_o,
@@ -132,6 +139,17 @@ module nce_die_top #(
     logic [31:0] araddr_bnd_q;
     logic [2:0]  arprot_bnd_q;
 
+    // DMA response boundary registers, same falling-edge contract.
+    // The whole response (valid + data + error) is registered together
+    // so the three stay coherent; the internal FSM still samples the
+    // response on the same rising edge as before, so no cycle of
+    // latency is added. No reset, matching the AXI payload registers:
+    // the DMA FSM is held in reset until rst_ni releases and the
+    // adapter must hold mem_rsp_valid_i low during reset.
+    logic        mem_rsp_valid_bnd_q;
+    logic [31:0] mem_rsp_rdata_bnd_q;
+    logic        mem_rsp_error_bnd_q;
+
     always_ff @(negedge clk_i) begin
         awaddr_bnd_q <= s_axi_awaddr_i;
         awprot_bnd_q <= s_axi_awprot_i;
@@ -139,6 +157,10 @@ module nce_die_top #(
         wstrb_bnd_q  <= s_axi_wstrb_i;
         araddr_bnd_q <= s_axi_araddr_i;
         arprot_bnd_q <= s_axi_arprot_i;
+
+        mem_rsp_valid_bnd_q <= mem_rsp_valid_i;
+        mem_rsp_rdata_bnd_q <= mem_rsp_rdata_i;
+        mem_rsp_error_bnd_q <= mem_rsp_error_i;
     end
 
     // -------------------------------------------------------------------------
@@ -553,9 +575,9 @@ module nce_die_top #(
         .mem_req_addr_o  (mem_req_addr_o),
         .mem_req_wdata_o (mem_req_wdata_o),
         .mem_req_ready_i (mem_req_ready_i),
-        .mem_rsp_valid_i (mem_rsp_valid_i),
-        .mem_rsp_rdata_i (mem_rsp_rdata_i),
-        .mem_rsp_error_i (mem_rsp_error_i)
+        .mem_rsp_valid_i (mem_rsp_valid_bnd_q),
+        .mem_rsp_rdata_i (mem_rsp_rdata_bnd_q),
+        .mem_rsp_error_i (mem_rsp_error_bnd_q)
     );
 
     // Frontend protection bits are carried for protocol completeness;

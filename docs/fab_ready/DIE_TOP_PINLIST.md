@@ -55,9 +55,9 @@ the identical CSR register map.
 | `mem_req_addr_o` | out | 32 | both | |
 | `mem_req_wdata_o` | out | 32 | both | |
 | `mem_req_ready_i` | in | 1 | both | tie low if DMA unused |
-| `mem_rsp_valid_i` | in | 1 | both | tie low if DMA unused |
-| `mem_rsp_rdata_i` | in | 32 | both | |
-| `mem_rsp_error_i` | in | 1 | both | tie low if DMA unused |
+| `mem_rsp_valid_i` | in | 1 | both | boundary-registered on falling edge with rdata/error: stable by falling edge of the response cycle; tie low if DMA unused |
+| `mem_rsp_rdata_i` | in | 32 | both | boundary-registered, see mem_rsp_valid_i |
+| `mem_rsp_error_i` | in | 1 | both | boundary-registered, see mem_rsp_valid_i; tie low if DMA unused |
 | `link_tx_o` | out | 1 | both | die-to-die serial framing lane to the external PHY / photonic bridge; line idles at zero |
 | `link_rx_i` | in | 1 | both | die-to-die serial framing lane from the external PHY / photonic bridge |
 | `link_busy_o` | out | 1 | both | initiator status in host role, target status in target role |

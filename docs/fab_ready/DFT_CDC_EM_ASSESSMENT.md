@@ -34,7 +34,7 @@ No percentages. This document is an assessment, not signoff.
   simulated across domains.
 
 ## EM / IR — BLOCKED (core IR only)
-- PROVEN: standalone core IR drop worst 0.160 mV at lever Q (0.159 mV at lever P, retired).
+- PROVEN: standalone core IR drop worst 0.228 mV at lever R (0.160 mV at lever Q, retired).
 - NOT STARTED: no electromigration / current-density signoff at core
   or chip level. Power budget is placeholder: host core, SRAM, bridge
   IO, PHY, laser, and thermal tuning allocations do not exist yet, so
@@ -43,32 +43,31 @@ No percentages. This document is an assessment, not signoff.
   chip-level IR-drop and current-density reports against process
   limits, pad/rail counts derived from that budget.
 
-## Hold repair — BLOCKED, lever Q current, hold still negative
-- Current lever Q (full flow 2026-12-16): PnR-only min input
-  delay -1.1 ns; signoff SDC unchanged at 0.5 ns. Hold worst
-  -0.3506 ns max_tt, -0.1467 ns max_ss, input-port only,
-  register-to-register clean at every corner, still negative
-  in 6 of 9 corners (375 violations). Setup worst +4.7293 ns
-  max_ss, closes at every corner. Slew 0, cap 0, antenna 0/0,
-  detailed-route violations 0, DRC/LVS/XOR 0, IR 0.160 mV,
-  power 26.43 mW.
-  Not full signoff. Full 9-corner table:
+## Hold repair — PROVEN for standalone top (boundary registering, lever R)
+- Current lever R (full flow 2026-12-16, run holdR_bndreg): AXI
+  payload inputs boundary-registered on the falling clock edge in
+  the standalone top; VALID/READY direct rising-edge, no handshake
+  cycle added, payload stable by the falling edge, clk_i duty
+  cycle near 50%. Signoff SDC unchanged at 0.5 ns min input delay;
+  PnR-only override stays -1.1 ns. Hold worst +0.0873 ns nom_ff,
+  0 violations at all 9 corners. Setup worst +6.3100 ns max_ss.
+  Slew 0, cap 0, antenna 0/0, detailed-route violations 0,
+  Magic/KLayout DRC 0, XOR 0, LVS 0, IR 0.228 mV, power 26.81 mW,
+  GDS produced. Full 9-corner table:
   docs/fab_ready/SIGNOFF_CORNER_TABLE.md; machine-readable:
-  scripts/signoff/example_metrics_leverq.json.
-- Lever P (-0.3 ns, PR #36) is retired: hold -0.3700 ns max_tt,
-  -0.1848 ns max_ss. The -0.8 ns extra PnR tightening bought
-  only 0.0194 ns (max_tt) / 0.0381 ns (max_ss): this lever is
-  saturating and will not close hold alone.
-- Retired, do not cite as current: lever P figures above;
-  Iteration N hold -0.6652 ns max_ss; phasec4 -0.085 ns hold /
-  +4.211 ns setup.
-- No waiver is approved. Decision on record: no waiver yet; waive
-  only after repair evidence reports, with a named risk owner.
-- Evidence that closes it, either: (a) repair run reporting
-  input-port hold >= 0 at all corners with setup/slew/cap/antenna
-  gates held, or (b) signed waiver with named risk owner and
-  integration constraint committed, checker remaining red.
+  scripts/signoff/example_metrics_leverr.json.
+- Retired, do not cite as current: lever Q hold -0.3506 ns max_tt
+  / -0.1467 ns max_ss, 375 input-port violations, negative in
+  6 corners (PnR-only -1.1 ns, RTL unchanged, lever saturating);
+  lever P -0.3700 / -0.1848 ns; Iteration N -0.6652 ns max_ss;
+  phasec4 -0.085 ns hold / +4.211 ns setup.
+- No waiver was used or is approved. Hold closure is structural
+  evidence, not a waiver or an SDC weakening.
+- Scope limit: proven for the standalone int8 top at 40 ns with
+  the boundary-register interface contract above. The integrated
+  chip (host/bridge/PHY/photonics domains) still needs its own
+  CDC/RDC and timing evidence; see CDC section.
 
 ## Not claimed
-No DFT, CDC, EM, or hold signoff. Full photonic accelerator is not
+No DFT, CDC, or EM signoff; standalone-top hold is proven above. Full photonic accelerator is not
 fab-ready.

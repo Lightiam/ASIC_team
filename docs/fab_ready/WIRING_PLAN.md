@@ -15,15 +15,16 @@ RX reverse: fibre -> photodiode -> TIA -> PHY RX -> CDC -> core.
 Control: bias, thermal, external CW laser first, DFT/JTAG.
 
 ## Evidence today (2026-12-16)
-- Digital core post-route (lever Q full flow): setup +4.7293 ns
-  max_ss, closes all 9 corners; slew/cap/antenna/DRT/
-  DRC/LVS/XOR 0;
-  IR 0.160 mV; power 26.43 mW. Hold -0.3506 ns max_tt,
-  -0.1467 ns max_ss (PnR-only min input delay -1.1 ns; signoff SDC
-  unchanged at 0.5 ns). Hold negative in 6 of 9 corners,
-  input-port only, register-to-register clean: NOT full signoff.
+- Digital core post-route (lever R boundary registering, full
+  flow): setup +6.3100 ns max_ss, closes all 9 corners; hold worst
+  +0.0873 ns nom_ff, 0 violations all corners (structural fix:
+  falling-edge AXI payload boundary registers, VALID/READY direct,
+  signoff SDC unchanged at 0.5 ns, PnR-only override -1.1 ns);
+  slew/cap/antenna/DRT/DRC/LVS/XOR 0; IR 0.228 mV; power
+  26.81 mW; GDS produced. Standalone-top timing gates proven;
+  integrated photonic product is still not fab-ready (below).
   Full table: docs/fab_ready/SIGNOFF_CORNER_TABLE.md. Quote worst
-  per corner; superseded lever P figures must not go external.
+  per corner; superseded lever Q/P figures must not go external.
 - Lane CDC FIFO: simulation PASS 65 checks, 64 words in order
   across unrelated clocks, lint clean (2026-12-16). Block-level
   evidence only; not integrated, not CDC signoff.
@@ -41,7 +42,7 @@ Control: bias, thermal, external CW laser first, DFT/JTAG.
   PHY NRE, packaging, carrier unquoted. Envelope is an owner decision.
 
 ## Execution order
-1. Hold >= 0 all corners, other gates held, signoff SDC unchanged.
+1. Hold >= 0 all corners, other gates held, signoff SDC unchanged. DONE for standalone top (lever R); integrated chip must re-prove it.
 2. Lane CDC + interface contract (this change starts the CDC block).
 3. Pad ring/ESD/seal, DFT architecture, EM with real power budget.
 4. PHY/driver selection only on written quote + interface contract.
@@ -53,4 +54,4 @@ Control: bias, thermal, external CW laser first, DFT/JTAG.
 ## Owner-only decisions
 Ball-map signoff; rail/lane/clock/reset allocation; 24 vs 32 pads;
 budget envelope; PHY/driver recipient; packaging engagement;
-any hold waiver (none granted).
+any hold waiver (none granted, none needed for standalone top).

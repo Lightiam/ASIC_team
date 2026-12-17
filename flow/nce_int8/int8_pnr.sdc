@@ -67,3 +67,11 @@ set_max_transition 1.0 [current_design]
 # 6 corners, input-port only: NOT full signoff.
 # Max input delay (4.0 ns) and output delays are untouched.
 set_input_delay -clock clk_i -min -1.1 [all_inputs -no_clocks]
+
+# Lever R (2026-12-16): structural boundary registering in the RTL
+# (falling-edge AXI payload registers) closed hold with this PnR
+# override kept: hold worst +0.0873 ns nom_ff, 0 violations all
+# 9 corners, setup +6.3100 ns max_ss, slew/cap/antenna/DRT 0,
+# full flow DRC/LVS/XOR 0. Signoff SDC still unchanged at 0.5 ns.
+# Standalone-top timing gates proven; integrated product not
+# fab-ready.

@@ -99,6 +99,70 @@ module nce_axi_int8_top (
         end
     end
 
+    // -------------------------------------------------------------------------
+    // Boundary registering of AXI payload inputs (hold fix, Dec 16 2026).
+    //
+    // Evidence before this change (lever Q full flow, post-route STA):
+    // hold worst -0.3506 ns max_tt / -0.1467 ns max_ss, negative in
+    // 6 of 9 corners, 375 violations, every one an input-port path into
+    // the frontend AW/W/AR buffer flops; reg-to-reg hold clean in all
+    // corners. Root cause is structural, not logic depth: propagated
+    // clock insertion to the capture flops is ~2.5 ns at tt while the
+    // signoff SDC min input delay is 0.5 ns, so a same-edge capture flop
+    // sees new input data ~2 ns before its capture clock edge. PnR hold
+    // repair already inserts three delay gates on the worst path and
+    // saturates (lever P -> Q bought 0.019 ns at the worst corner), and
+    // a same-edge register slice would only move the capture flop, not
+    // the clock-insertion / input-delay mismatch.
+    //
+    // Fix: capture the payload inputs (AWADDR/AWPROT, WDATA/WSTRB,
+    // ARADDR/ARPROT) on the falling clock edge. Input hold then has a
+    // half period of margin (next input change is a full period after
+    // the launching edge, capture is at the half period), and the
+    // frontend rising-edge buffer flops capture the boundary registers
+    // a half period later, so that path is an ordinary reg-to-reg path
+    // with a half-period setup budget. At the 40 ns target period both
+    // half-cycle budgets are ~20 ns against ~4 ns max input delay and
+    // a single enable mux, so setup margin stays large; this must be
+    // re-proven by STA on the hardened netlist, not assumed.
+    //
+    // Protocol contract (unchanged handshake, new payload timing):
+    //   - VALID/READY stay direct rising-edge signals; a transaction
+    //     still handshakes on the same rising edge as before and no
+    //     cycle of latency is added. The frontend capture enable uses
+    //     the direct VALID, the captured payload is the boundary
+    //     register contents from the preceding falling edge.
+    //   - Payload must be stable by the falling edge of the cycle in
+    //     which VALID is asserted, i.e. driven in the first half of
+    //     the cycle, as a same-die registered AXI source does. AXI
+    //     already requires payload stability from VALID assertion
+    //     until the handshake edge; this narrows the allowed arrival
+    //     window to the first half cycle.
+    //   - clk_i duty cycle must stay near 50% so both half-cycle
+    //     budgets hold; the wrapper clock source owns that guarantee.
+    //   - No reset on the boundary registers: they are valid-gated
+    //     datapath storage (frontend READY is low while rst_sync_n is
+    //     low, so stale payload is never captured), matching the
+    //     reset-tree contract above and avoiding new async-reset
+    //     recovery/removal endpoints.
+    // -------------------------------------------------------------------------
+
+    logic [31:0] awaddr_bnd_q;
+    logic [2:0]  awprot_bnd_q;
+    logic [31:0] wdata_bnd_q;
+    logic [3:0]  wstrb_bnd_q;
+    logic [31:0] araddr_bnd_q;
+    logic [2:0]  arprot_bnd_q;
+
+    always_ff @(negedge clk_i) begin
+        awaddr_bnd_q <= s_axi_awaddr_i;
+        awprot_bnd_q <= s_axi_awprot_i;
+        wdata_bnd_q  <= s_axi_wdata_i;
+        wstrb_bnd_q  <= s_axi_wstrb_i;
+        araddr_bnd_q <= s_axi_araddr_i;
+        arprot_bnd_q <= s_axi_arprot_i;
+    end
+
     logic        backend_write_valid;
     logic        backend_write_ready;
     logic [31:0] backend_write_addr;
@@ -171,13 +235,13 @@ module nce_axi_int8_top (
         .clk_i               (clk_i),
         .rst_ni              (rst_sync_n),
 
-        .s_axi_awaddr_i      (s_axi_awaddr_i),
-        .s_axi_awprot_i      (s_axi_awprot_i),
+        .s_axi_awaddr_i      (awaddr_bnd_q),
+        .s_axi_awprot_i      (awprot_bnd_q),
         .s_axi_awvalid_i     (s_axi_awvalid_i),
         .s_axi_awready_o     (s_axi_awready_o),
 
-        .s_axi_wdata_i       (s_axi_wdata_i),
-        .s_axi_wstrb_i       (s_axi_wstrb_i),
+        .s_axi_wdata_i       (wdata_bnd_q),
+        .s_axi_wstrb_i       (wstrb_bnd_q),
         .s_axi_wvalid_i      (s_axi_wvalid_i),
         .s_axi_wready_o      (s_axi_wready_o),
 
@@ -185,8 +249,8 @@ module nce_axi_int8_top (
         .s_axi_bvalid_o      (s_axi_bvalid_o),
         .s_axi_bready_i      (s_axi_bready_i),
 
-        .s_axi_araddr_i      (s_axi_araddr_i),
-        .s_axi_arprot_i      (s_axi_arprot_i),
+        .s_axi_araddr_i      (araddr_bnd_q),
+        .s_axi_arprot_i      (arprot_bnd_q),
         .s_axi_arvalid_i     (s_axi_arvalid_i),
         .s_axi_arready_o     (s_axi_arready_o),
 

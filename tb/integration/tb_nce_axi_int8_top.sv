@@ -116,7 +116,11 @@ module tb_nce_axi_int8_top;
         begin
             test_count = test_count + 1;
 
-            @(negedge clk_i);
+            // Payload is boundary-registered on the falling edge, so
+            // drive like a same-die registered AXI source: just after
+            // the rising edge, stable well before the falling edge.
+            @(posedge clk_i);
+            #1;
 
             s_axi_awaddr_i  = address;
             s_axi_awprot_i  = 3'b000;
@@ -177,7 +181,9 @@ module tb_nce_axi_int8_top;
         begin
             test_count = test_count + 1;
 
-            @(negedge clk_i);
+            // See axi_write: drive after the rising edge.
+            @(posedge clk_i);
+            #1;
 
             s_axi_araddr_i  = address;
             s_axi_arprot_i  = 3'b000;

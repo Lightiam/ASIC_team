@@ -13,7 +13,7 @@ wording. Evidence for one is not evidence for another.
 | Claim | Current state | What it does not prove |
 |---|---|---|
 | Shuttle tile (`tt_um_nce_neural_engine`) | Submission-ready as a shuttle tile | Standalone-die signoff; full-product readiness |
-| Standalone int8 die | GDS produced; post-route hold still negative (see §3); **not signoff, not fab-ready** | Shuttle-tile status; full photonic product readiness |
+| Standalone int8 die | GDS produced; hold/setup/slew/cap/antenna/DRC/LVS proven post-route (see §3); **timing gates proven, still not a fab-ready integrated product** | Shuttle-tile status; full photonic product readiness |
 | Full photonic accelerator (incl. SerDes/PHY, driver, photonics, packaging) | **Not fab-ready**: no PHY/driver selected, no photonic measurement, no packaging partner/quote, no integrated chip | Anything about the tile or the standalone die |
 
 ## 2. Status vocabulary and rules
@@ -49,27 +49,29 @@ Rules:
 
 ## 3. Current evidence snapshot (standalone int8 die)
 
-Configuration: post-route lever P — place-and-route-only minimum input
-delay of -0.3 ns; signoff SDC unchanged at 0.5 ns input delay. The
-lever improved hold but did not close it.
+Configuration: lever R boundary registering (2026-12-16, full flow
+run holdR_bndreg) — AXI payload inputs registered on the falling
+clock edge, VALID/READY direct rising-edge; signoff SDC unchanged
+at 0.5 ns min input delay, PnR-only override -1.1 ns kept. Full
+9-corner table: docs/fab_ready/SIGNOFF_CORNER_TABLE.md.
 
 | Item | Result | State |
 |---|---|---|
-| Worst hold, max_tt corner | -0.370 ns | BLOCKED — hold < 0 |
-| Worst hold, max_ss corner | -0.1848 ns (was -0.6652 ns before lever P) | BLOCKED — hold < 0 |
-| Hold across corners | Negative in 6 corners | BLOCKED — not signoff |
-| Worst setup, max_ss corner | +4.6947 ns | PROVEN for this config |
+| Worst hold, nom_ff corner | +0.0873 ns | PROVEN — hold >= 0 |
+| Hold across corners | Positive all 9 corners, 0 violations | PROVEN for standalone top |
+| Worst setup, max_ss corner | +6.3100 ns | PROVEN for this config |
 | Slew / capacitance / antenna / detailed-route violations | 0 / 0 / 0 / 0 | PROVEN for this config |
 | DRC / LVS / XOR | 0 / 0 / 0 | PROVEN for this config; rerun required at activation (§12) |
-| IR drop | 0.159 mV | PROVEN for this config |
-| GDS | Produced | PROVEN produced; hash/archive still required (§11) |
+| IR drop | 0.228 mV | PROVEN for this config |
+| GDS | Produced, sha256 20f24c23d8c4657646ae4b5e3aa45741f26b8bef7cecbc9e9e920d340a933bc8 | PROVEN produced; archive still required (§11) |
 | Host real-RTL checks | 252-check PASS | PROVEN (see §7 for remaining host gates) |
 | Pad-bridge simulation | PASS, 13 checks, mock slave | PROVEN sim only; not silicon, not a pad ring |
 | Host firmware/driver | Mock-MMIO PASS only | BLOCKED for real-hardware claim |
 | DFT | Not started | NOT STARTED |
 | CDC / EM analysis | Blocked | BLOCKED |
 
-Superseded figures (do not quote): hold -0.6652 ns max_ss and
+Superseded figures (do not quote): lever Q hold -0.3506 ns max_tt,
+lever P -0.3700 ns max_tt, Iteration N hold -0.6652 ns max_ss, and
 -0.085 ns / setup +4.211 ns from earlier configurations.
 
 ## 4. Activation sequence

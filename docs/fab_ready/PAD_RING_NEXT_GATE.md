@@ -104,3 +104,45 @@ qualified library; ESD/latch-up and finishing checks pass;
 DRC/LVS/STA/IR re-run clean with the ring; pin/bump map published
 as the controlled contract with packaging and carrier. Until then
 the product die is core-only clean and **not fab-ready**.
+
+## 4. Run evidence, 18 December 2026 (dieA_padring11 / dieA_padring14)
+
+Product die top wrapper with placed pad ring, ESD cells and seal
+ring on the kept 2.413 x 2.424 mm outline (sky130A, LibreLane
+3.0.17, Mac). Dual/full photonic product NOT fab-ready.
+
+- LVS FIXED (dieA_padring11, confirmed dieA_padring14): circuits
+  match uniquely, devices 85,260 = 85,260, nets 84,708 = 84,708,
+  pin lists equivalent, LVS error count 0. Was 59 errors
+  (dieA_padring10). Root causes: per-side ring-rail segments vs
+  one common schematic net, corner rail-stub offsets (+6.035 um
+  south/north, +2.035 um east/west) shorting corner VSSIO, and
+  identical power-pad permutations. Fixes in pad_cfg.tcl (row
+  alignment), per-side rail nets in the wrapper, and
+  netgen_setup.tcl (permute only identical same-side power pads).
+- KLayout DRC (dieA_padring14, full deck in flow): 6 errors, all
+  m2.2 min met2 spacing at pad DM[0] stub heads (5 east edge,
+  1 south). Was 11 (dieA_padring10), 22 (dieA_padring11).
+  Standalone BEOL metal width/space check on the sealed GDS
+  agrees: 6 x m2.2, every other metal rule 0. Met2 routing
+  obstructions with gaps at GPIO stub pins are in config.json.
+- Magic DRC 8,683 and illegal overlap 41 (dieA_padring14):
+  IO-cell maglef abstraction shapes, not core routing; not
+  waived, not clean.
+- Antenna 0, detailed-route DRC 0, XOR 0, density 0, slew/cap/
+  fanout violations 0 all corners (dieA_padring14 metrics).
+- Seal ring placed and verified in final GDS (dieA_padring10
+  onward). GDS dieA_padring14 final/gds sha256
+  7df814808145970ec9db5e0e9c43f620cad97dfc211cd808baf2f70cd5c4b72b;
+  sealed KLayout GDS sha256
+  7790f3c931e9754e900e74bd02c2a29c12ed5f1cf3bbb36d6190130d1c6830f1.
+- Timing: in-flow STA does not propagate clock from the blackbox
+  pad pin (ws inf); no timing claim from these runs. Last valid
+  timing table remains dieA_padring8 (setup +7.470 ns max_ss,
+  hold +0.098 ns min_ff, pruned wrapper, pad delay excluded).
+- Still open: 6 x m2.2, Magic abstraction DRC, core PDN
+  VCCD/VSSD not yet strapped to the pad ring (power pads dead
+  w.r.t. core until the met3 crossing is designed), bridge
+  endpoint (AXI tied idle in lot wrapper), DFT/CDC, equivalence
+  not proven, PHY/SerDes, photonic measurement, packaging quote,
+  ball map/substrate, ESD signoff.

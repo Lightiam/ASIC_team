@@ -69,19 +69,69 @@ module nce_die_chip_top (
     inout  wire pad_vssa_north_0
 );
 
-    // Ring-internal supply/ESD rails (abutment-connected).
-    wire amuxbus_a;
-    wire amuxbus_b;
-    wire vdda;
-    wire vssa;
-    wire vswitch;
-    wire vddio_q;
-    wire vcchib;
-    wire vddio;
-    wire vccd;
-    wire vssio;
-    wire vssd;
-    wire vssio_q;
+    // Ring-internal supply/ESD rails, one net per side.
+    // Abutment connects each side segment; the corner
+    // overlay does not extend rails to the row ends, so
+    // segments are NOT joined at the corners in layout
+    // (run dieA_padring10: extraction had 4 segments per
+    // rail vs 1 common schematic net, LVS net diff 35).
+    // Modelling one common net per rail was the LVS root
+    // cause. vccd/vssd segment names carry _ring_ so they
+    // cannot merge case-insensitively with the core
+    // VCCD/VSSD PDN nets in SPICE: core PDN is not yet
+    // strapped to the pad ring (open blocker, see
+    // docs/fab_ready/DIE_A_PAD_ALLOCATION.md).
+    wire amuxbus_a_ring_south;
+    wire amuxbus_b_ring_south;
+    wire vdda_ring_south;
+    wire vssa_ring_south;
+    wire vswitch_ring_south;
+    wire vddio_q_ring_south;
+    wire vcchib_ring_south;
+    wire vddio_ring_south;
+    wire vccd_ring_south;
+    wire vssd_ring_south;
+    wire vssio_q_ring_south;
+    wire amuxbus_a_ring_east;
+    wire amuxbus_b_ring_east;
+    wire vdda_ring_east;
+    wire vssa_ring_east;
+    wire vswitch_ring_east;
+    wire vddio_q_ring_east;
+    wire vcchib_ring_east;
+    wire vddio_ring_east;
+    wire vccd_ring_east;
+    wire vssd_ring_east;
+    wire vssio_q_ring_east;
+    wire amuxbus_a_ring_north;
+    wire amuxbus_b_ring_north;
+    wire vdda_ring_north;
+    wire vssa_ring_north;
+    wire vswitch_ring_north;
+    wire vddio_q_ring_north;
+    wire vcchib_ring_north;
+    wire vddio_ring_north;
+    wire vccd_ring_north;
+    wire vssd_ring_north;
+    wire vssio_q_ring_north;
+    wire amuxbus_a_ring_west;
+    wire amuxbus_b_ring_west;
+    wire vdda_ring_west;
+    wire vssa_ring_west;
+    wire vswitch_ring_west;
+    wire vddio_q_ring_west;
+    wire vcchib_ring_west;
+    wire vddio_ring_west;
+    wire vccd_ring_west;
+    wire vssd_ring_west;
+    wire vssio_q_ring_west;
+    // VSSIO is the exception: its inner-edge bar
+    // (offset 173.75-197.965 um) segments meet at the
+    // four inner corners after row alignment, and
+    // pad_cfg.tcl adds a met4 strap square at each
+    // inner corner so the contact is an overlap, not
+    // a point touch. One common net matches layout.
+    wire vssio_ring;
 
     wire tie_hi = 1'b1;
     wire tie_lo = 1'b0;
@@ -123,10 +173,13 @@ module nce_die_chip_top (
         axi_rvalid ^ dma_req_valid ^ dma_req_write ^
         (^axi_bresp) ^ (^axi_rresp) ^ (^axi_rdata) ^
         (^dma_req_addr) ^ (^dma_req_wdata);
-    assign scan_out = test_mode ? (scan_in ^ test_signature)
-                                : scan_in;
-    assign jtag_tdo = test_mode ? jtag_tdi : 1'b0;
-    wire unused_test = scan_en ^ jtag_tck ^ jtag_tms;
+    // Test loopback only (DFT not started). tck/tms/scan_en
+    // enter asymmetrically so LVS pin matching cannot
+    // permute them (run dieA_padring10 swapped tck/tms).
+    assign scan_out = test_mode
+        ? (scan_in ^ test_signature ^ scan_en) : scan_in;
+    assign jtag_tdo = test_mode
+        ? (jtag_tdi ^ jtag_tck) : jtag_tms;
 
     // Per-pad ESD tie nets: control pins tie to the pad's own
     // TIE_HI_ESD/TIE_LO_ESD outputs, not core tie cells, so no
@@ -168,7 +221,7 @@ module nce_die_chip_top (
         .ANALOG_POL(u_pad_clk_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
         .TIE_HI_ESD(u_pad_clk_tie_hi), .TIE_LO_ESD(u_pad_clk_tie_lo),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_south), .AMUXBUS_B(amuxbus_b_ring_south), .VDDA(vdda_ring_south), .VSSA(vssa_ring_south), .VSWITCH(vswitch_ring_south), .VDDIO_Q(vddio_q_ring_south), .VCCHIB(vcchib_ring_south), .VDDIO(vddio_ring_south), .VCCD(vccd_ring_south), .VSSIO(vssio_ring), .VSSD(vssd_ring_south), .VSSIO_Q(vssio_q_ring_south)
     );
     // south: rst_ni (in)
     sky130_ef_io__gpiov2_pad u_pad_rst_n (
@@ -185,7 +238,7 @@ module nce_die_chip_top (
         .ANALOG_POL(u_pad_rst_n_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
         .TIE_HI_ESD(u_pad_rst_n_tie_hi), .TIE_LO_ESD(u_pad_rst_n_tie_lo),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_south), .AMUXBUS_B(amuxbus_b_ring_south), .VDDA(vdda_ring_south), .VSSA(vssa_ring_south), .VSWITCH(vswitch_ring_south), .VDDIO_Q(vddio_q_ring_south), .VCCHIB(vcchib_ring_south), .VDDIO(vddio_ring_south), .VCCD(vccd_ring_south), .VSSIO(vssio_ring), .VSSD(vssd_ring_south), .VSSIO_Q(vssio_q_ring_south)
     );
     // south: role_host_i (in)
     sky130_ef_io__gpiov2_pad u_pad_role_host (
@@ -202,7 +255,7 @@ module nce_die_chip_top (
         .ANALOG_POL(u_pad_role_host_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
         .TIE_HI_ESD(u_pad_role_host_tie_hi), .TIE_LO_ESD(u_pad_role_host_tie_lo),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_south), .AMUXBUS_B(amuxbus_b_ring_south), .VDDA(vdda_ring_south), .VSSA(vssa_ring_south), .VSWITCH(vswitch_ring_south), .VDDIO_Q(vddio_q_ring_south), .VCCHIB(vcchib_ring_south), .VDDIO(vddio_ring_south), .VCCD(vccd_ring_south), .VSSIO(vssio_ring), .VSSD(vssd_ring_south), .VSSIO_Q(vssio_q_ring_south)
     );
     // south: irq_o (out)
     sky130_ef_io__gpiov2_pad u_pad_irq (
@@ -219,7 +272,7 @@ module nce_die_chip_top (
         .ANALOG_POL(u_pad_irq_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
         .TIE_HI_ESD(u_pad_irq_tie_hi), .TIE_LO_ESD(u_pad_irq_tie_lo),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_south), .AMUXBUS_B(amuxbus_b_ring_south), .VDDA(vdda_ring_south), .VSSA(vssa_ring_south), .VSWITCH(vswitch_ring_south), .VDDIO_Q(vddio_q_ring_south), .VCCHIB(vcchib_ring_south), .VDDIO(vddio_ring_south), .VCCD(vccd_ring_south), .VSSIO(vssio_ring), .VSSD(vssd_ring_south), .VSSIO_Q(vssio_q_ring_south)
     );
     // south: cpu_stall_o (out)
     sky130_ef_io__gpiov2_pad u_pad_cpu_stall (
@@ -236,7 +289,7 @@ module nce_die_chip_top (
         .ANALOG_POL(u_pad_cpu_stall_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
         .TIE_HI_ESD(u_pad_cpu_stall_tie_hi), .TIE_LO_ESD(u_pad_cpu_stall_tie_lo),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_south), .AMUXBUS_B(amuxbus_b_ring_south), .VDDA(vdda_ring_south), .VSSA(vssa_ring_south), .VSWITCH(vswitch_ring_south), .VDDIO_Q(vddio_q_ring_south), .VCCHIB(vcchib_ring_south), .VDDIO(vddio_ring_south), .VCCD(vccd_ring_south), .VSSIO(vssio_ring), .VSSD(vssd_ring_south), .VSSIO_Q(vssio_q_ring_south)
     );
     // east: link_tx_o (out)
     sky130_ef_io__gpiov2_pad u_pad_link_tx (
@@ -253,7 +306,7 @@ module nce_die_chip_top (
         .ANALOG_POL(u_pad_link_tx_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
         .TIE_HI_ESD(u_pad_link_tx_tie_hi), .TIE_LO_ESD(u_pad_link_tx_tie_lo),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_east), .AMUXBUS_B(amuxbus_b_ring_east), .VDDA(vdda_ring_east), .VSSA(vssa_ring_east), .VSWITCH(vswitch_ring_east), .VDDIO_Q(vddio_q_ring_east), .VCCHIB(vcchib_ring_east), .VDDIO(vddio_ring_east), .VCCD(vccd_ring_east), .VSSIO(vssio_ring), .VSSD(vssd_ring_east), .VSSIO_Q(vssio_q_ring_east)
     );
     // east: link_rx_i (in)
     sky130_ef_io__gpiov2_pad u_pad_link_rx (
@@ -270,7 +323,7 @@ module nce_die_chip_top (
         .ANALOG_POL(u_pad_link_rx_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
         .TIE_HI_ESD(u_pad_link_rx_tie_hi), .TIE_LO_ESD(u_pad_link_rx_tie_lo),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_east), .AMUXBUS_B(amuxbus_b_ring_east), .VDDA(vdda_ring_east), .VSSA(vssa_ring_east), .VSWITCH(vswitch_ring_east), .VDDIO_Q(vddio_q_ring_east), .VCCHIB(vcchib_ring_east), .VDDIO(vddio_ring_east), .VCCD(vccd_ring_east), .VSSIO(vssio_ring), .VSSD(vssd_ring_east), .VSSIO_Q(vssio_q_ring_east)
     );
     // east: link_busy_o (out)
     sky130_ef_io__gpiov2_pad u_pad_link_busy (
@@ -287,7 +340,7 @@ module nce_die_chip_top (
         .ANALOG_POL(u_pad_link_busy_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
         .TIE_HI_ESD(u_pad_link_busy_tie_hi), .TIE_LO_ESD(u_pad_link_busy_tie_lo),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_east), .AMUXBUS_B(amuxbus_b_ring_east), .VDDA(vdda_ring_east), .VSSA(vssa_ring_east), .VSWITCH(vswitch_ring_east), .VDDIO_Q(vddio_q_ring_east), .VCCHIB(vcchib_ring_east), .VDDIO(vddio_ring_east), .VCCD(vccd_ring_east), .VSSIO(vssio_ring), .VSSD(vssd_ring_east), .VSSIO_Q(vssio_q_ring_east)
     );
     // east: link_timeout_o (out)
     sky130_ef_io__gpiov2_pad u_pad_link_timeout (
@@ -304,7 +357,7 @@ module nce_die_chip_top (
         .ANALOG_POL(u_pad_link_timeout_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
         .TIE_HI_ESD(u_pad_link_timeout_tie_hi), .TIE_LO_ESD(u_pad_link_timeout_tie_lo),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_east), .AMUXBUS_B(amuxbus_b_ring_east), .VDDA(vdda_ring_east), .VSSA(vssa_ring_east), .VSWITCH(vswitch_ring_east), .VDDIO_Q(vddio_q_ring_east), .VCCHIB(vcchib_ring_east), .VDDIO(vddio_ring_east), .VCCD(vccd_ring_east), .VSSIO(vssio_ring), .VSSD(vssd_ring_east), .VSSIO_Q(vssio_q_ring_east)
     );
     // east: link_crc_error_o (out)
     sky130_ef_io__gpiov2_pad u_pad_link_crc_error (
@@ -321,7 +374,7 @@ module nce_die_chip_top (
         .ANALOG_POL(u_pad_link_crc_error_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
         .TIE_HI_ESD(u_pad_link_crc_error_tie_hi), .TIE_LO_ESD(u_pad_link_crc_error_tie_lo),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_east), .AMUXBUS_B(amuxbus_b_ring_east), .VDDA(vdda_ring_east), .VSSA(vssa_ring_east), .VSWITCH(vswitch_ring_east), .VDDIO_Q(vddio_q_ring_east), .VCCHIB(vcchib_ring_east), .VDDIO(vddio_ring_east), .VCCD(vccd_ring_east), .VSSIO(vssio_ring), .VSSD(vssd_ring_east), .VSSIO_Q(vssio_q_ring_east)
     );
     // east: link_dropped_o (out)
     sky130_ef_io__gpiov2_pad u_pad_link_dropped (
@@ -338,7 +391,7 @@ module nce_die_chip_top (
         .ANALOG_POL(u_pad_link_dropped_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
         .TIE_HI_ESD(u_pad_link_dropped_tie_hi), .TIE_LO_ESD(u_pad_link_dropped_tie_lo),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_east), .AMUXBUS_B(amuxbus_b_ring_east), .VDDA(vdda_ring_east), .VSSA(vssa_ring_east), .VSWITCH(vswitch_ring_east), .VDDIO_Q(vddio_q_ring_east), .VCCHIB(vcchib_ring_east), .VDDIO(vddio_ring_east), .VCCD(vccd_ring_east), .VSSIO(vssio_ring), .VSSD(vssd_ring_east), .VSSIO_Q(vssio_q_ring_east)
     );
     // north: test_mode (in)
     sky130_ef_io__gpiov2_pad u_pad_test_mode (
@@ -355,7 +408,7 @@ module nce_die_chip_top (
         .ANALOG_POL(u_pad_test_mode_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
         .TIE_HI_ESD(u_pad_test_mode_tie_hi), .TIE_LO_ESD(u_pad_test_mode_tie_lo),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_north), .AMUXBUS_B(amuxbus_b_ring_north), .VDDA(vdda_ring_north), .VSSA(vssa_ring_north), .VSWITCH(vswitch_ring_north), .VDDIO_Q(vddio_q_ring_north), .VCCHIB(vcchib_ring_north), .VDDIO(vddio_ring_north), .VCCD(vccd_ring_north), .VSSIO(vssio_ring), .VSSD(vssd_ring_north), .VSSIO_Q(vssio_q_ring_north)
     );
     // north: scan_en (in)
     sky130_ef_io__gpiov2_pad u_pad_scan_en (
@@ -372,7 +425,7 @@ module nce_die_chip_top (
         .ANALOG_POL(u_pad_scan_en_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
         .TIE_HI_ESD(u_pad_scan_en_tie_hi), .TIE_LO_ESD(u_pad_scan_en_tie_lo),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_north), .AMUXBUS_B(amuxbus_b_ring_north), .VDDA(vdda_ring_north), .VSSA(vssa_ring_north), .VSWITCH(vswitch_ring_north), .VDDIO_Q(vddio_q_ring_north), .VCCHIB(vcchib_ring_north), .VDDIO(vddio_ring_north), .VCCD(vccd_ring_north), .VSSIO(vssio_ring), .VSSD(vssd_ring_north), .VSSIO_Q(vssio_q_ring_north)
     );
     // north: scan_in (in)
     sky130_ef_io__gpiov2_pad u_pad_scan_in (
@@ -389,7 +442,7 @@ module nce_die_chip_top (
         .ANALOG_POL(u_pad_scan_in_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
         .TIE_HI_ESD(u_pad_scan_in_tie_hi), .TIE_LO_ESD(u_pad_scan_in_tie_lo),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_north), .AMUXBUS_B(amuxbus_b_ring_north), .VDDA(vdda_ring_north), .VSSA(vssa_ring_north), .VSWITCH(vswitch_ring_north), .VDDIO_Q(vddio_q_ring_north), .VCCHIB(vcchib_ring_north), .VDDIO(vddio_ring_north), .VCCD(vccd_ring_north), .VSSIO(vssio_ring), .VSSD(vssd_ring_north), .VSSIO_Q(vssio_q_ring_north)
     );
     // north: scan_out (out)
     sky130_ef_io__gpiov2_pad u_pad_scan_out (
@@ -406,7 +459,7 @@ module nce_die_chip_top (
         .ANALOG_POL(u_pad_scan_out_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
         .TIE_HI_ESD(u_pad_scan_out_tie_hi), .TIE_LO_ESD(u_pad_scan_out_tie_lo),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_north), .AMUXBUS_B(amuxbus_b_ring_north), .VDDA(vdda_ring_north), .VSSA(vssa_ring_north), .VSWITCH(vswitch_ring_north), .VDDIO_Q(vddio_q_ring_north), .VCCHIB(vcchib_ring_north), .VDDIO(vddio_ring_north), .VCCD(vccd_ring_north), .VSSIO(vssio_ring), .VSSD(vssd_ring_north), .VSSIO_Q(vssio_q_ring_north)
     );
     // west: jtag_tck (in)
     sky130_ef_io__gpiov2_pad u_pad_jtag_tck (
@@ -423,7 +476,7 @@ module nce_die_chip_top (
         .ANALOG_POL(u_pad_jtag_tck_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
         .TIE_HI_ESD(u_pad_jtag_tck_tie_hi), .TIE_LO_ESD(u_pad_jtag_tck_tie_lo),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_west), .AMUXBUS_B(amuxbus_b_ring_west), .VDDA(vdda_ring_west), .VSSA(vssa_ring_west), .VSWITCH(vswitch_ring_west), .VDDIO_Q(vddio_q_ring_west), .VCCHIB(vcchib_ring_west), .VDDIO(vddio_ring_west), .VCCD(vccd_ring_west), .VSSIO(vssio_ring), .VSSD(vssd_ring_west), .VSSIO_Q(vssio_q_ring_west)
     );
     // west: jtag_tms (in)
     sky130_ef_io__gpiov2_pad u_pad_jtag_tms (
@@ -440,7 +493,7 @@ module nce_die_chip_top (
         .ANALOG_POL(u_pad_jtag_tms_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
         .TIE_HI_ESD(u_pad_jtag_tms_tie_hi), .TIE_LO_ESD(u_pad_jtag_tms_tie_lo),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_west), .AMUXBUS_B(amuxbus_b_ring_west), .VDDA(vdda_ring_west), .VSSA(vssa_ring_west), .VSWITCH(vswitch_ring_west), .VDDIO_Q(vddio_q_ring_west), .VCCHIB(vcchib_ring_west), .VDDIO(vddio_ring_west), .VCCD(vccd_ring_west), .VSSIO(vssio_ring), .VSSD(vssd_ring_west), .VSSIO_Q(vssio_q_ring_west)
     );
     // west: jtag_tdi (in)
     sky130_ef_io__gpiov2_pad u_pad_jtag_tdi (
@@ -457,7 +510,7 @@ module nce_die_chip_top (
         .ANALOG_POL(u_pad_jtag_tdi_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
         .TIE_HI_ESD(u_pad_jtag_tdi_tie_hi), .TIE_LO_ESD(u_pad_jtag_tdi_tie_lo),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_west), .AMUXBUS_B(amuxbus_b_ring_west), .VDDA(vdda_ring_west), .VSSA(vssa_ring_west), .VSWITCH(vswitch_ring_west), .VDDIO_Q(vddio_q_ring_west), .VCCHIB(vcchib_ring_west), .VDDIO(vddio_ring_west), .VCCD(vccd_ring_west), .VSSIO(vssio_ring), .VSSD(vssd_ring_west), .VSSIO_Q(vssio_q_ring_west)
     );
     // west: jtag_tdo (out)
     sky130_ef_io__gpiov2_pad u_pad_jtag_tdo (
@@ -474,148 +527,148 @@ module nce_die_chip_top (
         .ANALOG_POL(u_pad_jtag_tdo_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
         .TIE_HI_ESD(u_pad_jtag_tdo_tie_hi), .TIE_LO_ESD(u_pad_jtag_tdo_tie_lo),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_west), .AMUXBUS_B(amuxbus_b_ring_west), .VDDA(vdda_ring_west), .VSSA(vssa_ring_west), .VSWITCH(vswitch_ring_west), .VDDIO_Q(vddio_q_ring_west), .VCCHIB(vcchib_ring_west), .VDDIO(vddio_ring_west), .VCCD(vccd_ring_west), .VSSIO(vssio_ring), .VSSD(vssd_ring_west), .VSSIO_Q(vssio_q_ring_west)
     );
 
     // south: vccd power (clamped, ESD in pad)
     sky130_ef_io__vccd_lvc_clamped_pad u_pad_vccd_south_0 (
         .VCCD_PAD(pad_vccd_south_0),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_south), .AMUXBUS_B(amuxbus_b_ring_south), .VDDA(vdda_ring_south), .VSSA(vssa_ring_south), .VSWITCH(vswitch_ring_south), .VDDIO_Q(vddio_q_ring_south), .VCCHIB(vcchib_ring_south), .VDDIO(vddio_ring_south), .VCCD(vccd_ring_south), .VSSIO(vssio_ring), .VSSD(vssd_ring_south), .VSSIO_Q(vssio_q_ring_south)
     );
     // south: vccd power (clamped, ESD in pad)
     sky130_ef_io__vccd_lvc_clamped_pad u_pad_vccd_south_1 (
         .VCCD_PAD(pad_vccd_south_1),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_south), .AMUXBUS_B(amuxbus_b_ring_south), .VDDA(vdda_ring_south), .VSSA(vssa_ring_south), .VSWITCH(vswitch_ring_south), .VDDIO_Q(vddio_q_ring_south), .VCCHIB(vcchib_ring_south), .VDDIO(vddio_ring_south), .VCCD(vccd_ring_south), .VSSIO(vssio_ring), .VSSD(vssd_ring_south), .VSSIO_Q(vssio_q_ring_south)
     );
     // east: vccd power (clamped, ESD in pad)
     sky130_ef_io__vccd_lvc_clamped_pad u_pad_vccd_east_0 (
         .VCCD_PAD(pad_vccd_east_0),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_east), .AMUXBUS_B(amuxbus_b_ring_east), .VDDA(vdda_ring_east), .VSSA(vssa_ring_east), .VSWITCH(vswitch_ring_east), .VDDIO_Q(vddio_q_ring_east), .VCCHIB(vcchib_ring_east), .VDDIO(vddio_ring_east), .VCCD(vccd_ring_east), .VSSIO(vssio_ring), .VSSD(vssd_ring_east), .VSSIO_Q(vssio_q_ring_east)
     );
     // east: vccd power (clamped, ESD in pad)
     sky130_ef_io__vccd_lvc_clamped_pad u_pad_vccd_east_1 (
         .VCCD_PAD(pad_vccd_east_1),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_east), .AMUXBUS_B(amuxbus_b_ring_east), .VDDA(vdda_ring_east), .VSSA(vssa_ring_east), .VSWITCH(vswitch_ring_east), .VDDIO_Q(vddio_q_ring_east), .VCCHIB(vcchib_ring_east), .VDDIO(vddio_ring_east), .VCCD(vccd_ring_east), .VSSIO(vssio_ring), .VSSD(vssd_ring_east), .VSSIO_Q(vssio_q_ring_east)
     );
     // north: vccd power (clamped, ESD in pad)
     sky130_ef_io__vccd_lvc_clamped_pad u_pad_vccd_north_0 (
         .VCCD_PAD(pad_vccd_north_0),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_north), .AMUXBUS_B(amuxbus_b_ring_north), .VDDA(vdda_ring_north), .VSSA(vssa_ring_north), .VSWITCH(vswitch_ring_north), .VDDIO_Q(vddio_q_ring_north), .VCCHIB(vcchib_ring_north), .VDDIO(vddio_ring_north), .VCCD(vccd_ring_north), .VSSIO(vssio_ring), .VSSD(vssd_ring_north), .VSSIO_Q(vssio_q_ring_north)
     );
     // north: vccd power (clamped, ESD in pad)
     sky130_ef_io__vccd_lvc_clamped_pad u_pad_vccd_north_1 (
         .VCCD_PAD(pad_vccd_north_1),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_north), .AMUXBUS_B(amuxbus_b_ring_north), .VDDA(vdda_ring_north), .VSSA(vssa_ring_north), .VSWITCH(vswitch_ring_north), .VDDIO_Q(vddio_q_ring_north), .VCCHIB(vcchib_ring_north), .VDDIO(vddio_ring_north), .VCCD(vccd_ring_north), .VSSIO(vssio_ring), .VSSD(vssd_ring_north), .VSSIO_Q(vssio_q_ring_north)
     );
     // west: vccd power (clamped, ESD in pad)
     sky130_ef_io__vccd_lvc_clamped_pad u_pad_vccd_west_0 (
         .VCCD_PAD(pad_vccd_west_0),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_west), .AMUXBUS_B(amuxbus_b_ring_west), .VDDA(vdda_ring_west), .VSSA(vssa_ring_west), .VSWITCH(vswitch_ring_west), .VDDIO_Q(vddio_q_ring_west), .VCCHIB(vcchib_ring_west), .VDDIO(vddio_ring_west), .VCCD(vccd_ring_west), .VSSIO(vssio_ring), .VSSD(vssd_ring_west), .VSSIO_Q(vssio_q_ring_west)
     );
     // west: vccd power (clamped, ESD in pad)
     sky130_ef_io__vccd_lvc_clamped_pad u_pad_vccd_west_1 (
         .VCCD_PAD(pad_vccd_west_1),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_west), .AMUXBUS_B(amuxbus_b_ring_west), .VDDA(vdda_ring_west), .VSSA(vssa_ring_west), .VSWITCH(vswitch_ring_west), .VDDIO_Q(vddio_q_ring_west), .VCCHIB(vcchib_ring_west), .VDDIO(vddio_ring_west), .VCCD(vccd_ring_west), .VSSIO(vssio_ring), .VSSD(vssd_ring_west), .VSSIO_Q(vssio_q_ring_west)
     );
     // south: vssd power (clamped, ESD in pad)
     sky130_ef_io__vssd_lvc_clamped_pad u_pad_vssd_south_0 (
         .VSSD_PAD(pad_vssd_south_0),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_south), .AMUXBUS_B(amuxbus_b_ring_south), .VDDA(vdda_ring_south), .VSSA(vssa_ring_south), .VSWITCH(vswitch_ring_south), .VDDIO_Q(vddio_q_ring_south), .VCCHIB(vcchib_ring_south), .VDDIO(vddio_ring_south), .VCCD(vccd_ring_south), .VSSIO(vssio_ring), .VSSD(vssd_ring_south), .VSSIO_Q(vssio_q_ring_south)
     );
     // south: vssd power (clamped, ESD in pad)
     sky130_ef_io__vssd_lvc_clamped_pad u_pad_vssd_south_1 (
         .VSSD_PAD(pad_vssd_south_1),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_south), .AMUXBUS_B(amuxbus_b_ring_south), .VDDA(vdda_ring_south), .VSSA(vssa_ring_south), .VSWITCH(vswitch_ring_south), .VDDIO_Q(vddio_q_ring_south), .VCCHIB(vcchib_ring_south), .VDDIO(vddio_ring_south), .VCCD(vccd_ring_south), .VSSIO(vssio_ring), .VSSD(vssd_ring_south), .VSSIO_Q(vssio_q_ring_south)
     );
     // east: vssd power (clamped, ESD in pad)
     sky130_ef_io__vssd_lvc_clamped_pad u_pad_vssd_east_0 (
         .VSSD_PAD(pad_vssd_east_0),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_east), .AMUXBUS_B(amuxbus_b_ring_east), .VDDA(vdda_ring_east), .VSSA(vssa_ring_east), .VSWITCH(vswitch_ring_east), .VDDIO_Q(vddio_q_ring_east), .VCCHIB(vcchib_ring_east), .VDDIO(vddio_ring_east), .VCCD(vccd_ring_east), .VSSIO(vssio_ring), .VSSD(vssd_ring_east), .VSSIO_Q(vssio_q_ring_east)
     );
     // east: vssd power (clamped, ESD in pad)
     sky130_ef_io__vssd_lvc_clamped_pad u_pad_vssd_east_1 (
         .VSSD_PAD(pad_vssd_east_1),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_east), .AMUXBUS_B(amuxbus_b_ring_east), .VDDA(vdda_ring_east), .VSSA(vssa_ring_east), .VSWITCH(vswitch_ring_east), .VDDIO_Q(vddio_q_ring_east), .VCCHIB(vcchib_ring_east), .VDDIO(vddio_ring_east), .VCCD(vccd_ring_east), .VSSIO(vssio_ring), .VSSD(vssd_ring_east), .VSSIO_Q(vssio_q_ring_east)
     );
     // north: vssd power (clamped, ESD in pad)
     sky130_ef_io__vssd_lvc_clamped_pad u_pad_vssd_north_0 (
         .VSSD_PAD(pad_vssd_north_0),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_north), .AMUXBUS_B(amuxbus_b_ring_north), .VDDA(vdda_ring_north), .VSSA(vssa_ring_north), .VSWITCH(vswitch_ring_north), .VDDIO_Q(vddio_q_ring_north), .VCCHIB(vcchib_ring_north), .VDDIO(vddio_ring_north), .VCCD(vccd_ring_north), .VSSIO(vssio_ring), .VSSD(vssd_ring_north), .VSSIO_Q(vssio_q_ring_north)
     );
     // north: vssd power (clamped, ESD in pad)
     sky130_ef_io__vssd_lvc_clamped_pad u_pad_vssd_north_1 (
         .VSSD_PAD(pad_vssd_north_1),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_north), .AMUXBUS_B(amuxbus_b_ring_north), .VDDA(vdda_ring_north), .VSSA(vssa_ring_north), .VSWITCH(vswitch_ring_north), .VDDIO_Q(vddio_q_ring_north), .VCCHIB(vcchib_ring_north), .VDDIO(vddio_ring_north), .VCCD(vccd_ring_north), .VSSIO(vssio_ring), .VSSD(vssd_ring_north), .VSSIO_Q(vssio_q_ring_north)
     );
     // west: vssd power (clamped, ESD in pad)
     sky130_ef_io__vssd_lvc_clamped_pad u_pad_vssd_west_0 (
         .VSSD_PAD(pad_vssd_west_0),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_west), .AMUXBUS_B(amuxbus_b_ring_west), .VDDA(vdda_ring_west), .VSSA(vssa_ring_west), .VSWITCH(vswitch_ring_west), .VDDIO_Q(vddio_q_ring_west), .VCCHIB(vcchib_ring_west), .VDDIO(vddio_ring_west), .VCCD(vccd_ring_west), .VSSIO(vssio_ring), .VSSD(vssd_ring_west), .VSSIO_Q(vssio_q_ring_west)
     );
     // west: vssd power (clamped, ESD in pad)
     sky130_ef_io__vssd_lvc_clamped_pad u_pad_vssd_west_1 (
         .VSSD_PAD(pad_vssd_west_1),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_west), .AMUXBUS_B(amuxbus_b_ring_west), .VDDA(vdda_ring_west), .VSSA(vssa_ring_west), .VSWITCH(vswitch_ring_west), .VDDIO_Q(vddio_q_ring_west), .VCCHIB(vcchib_ring_west), .VDDIO(vddio_ring_west), .VCCD(vccd_ring_west), .VSSIO(vssio_ring), .VSSD(vssd_ring_west), .VSSIO_Q(vssio_q_ring_west)
     );
     // south: vddio power (clamped, ESD in pad)
     sky130_ef_io__vddio_hvc_clamped_pad u_pad_vddio_south_0 (
         .VDDIO_PAD(pad_vddio_south_0),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_south), .AMUXBUS_B(amuxbus_b_ring_south), .VDDA(vdda_ring_south), .VSSA(vssa_ring_south), .VSWITCH(vswitch_ring_south), .VDDIO_Q(vddio_q_ring_south), .VCCHIB(vcchib_ring_south), .VDDIO(vddio_ring_south), .VCCD(vccd_ring_south), .VSSIO(vssio_ring), .VSSD(vssd_ring_south), .VSSIO_Q(vssio_q_ring_south)
     );
     // east: vddio power (clamped, ESD in pad)
     sky130_ef_io__vddio_hvc_clamped_pad u_pad_vddio_east_0 (
         .VDDIO_PAD(pad_vddio_east_0),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_east), .AMUXBUS_B(amuxbus_b_ring_east), .VDDA(vdda_ring_east), .VSSA(vssa_ring_east), .VSWITCH(vswitch_ring_east), .VDDIO_Q(vddio_q_ring_east), .VCCHIB(vcchib_ring_east), .VDDIO(vddio_ring_east), .VCCD(vccd_ring_east), .VSSIO(vssio_ring), .VSSD(vssd_ring_east), .VSSIO_Q(vssio_q_ring_east)
     );
     // north: vddio power (clamped, ESD in pad)
     sky130_ef_io__vddio_hvc_clamped_pad u_pad_vddio_north_0 (
         .VDDIO_PAD(pad_vddio_north_0),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_north), .AMUXBUS_B(amuxbus_b_ring_north), .VDDA(vdda_ring_north), .VSSA(vssa_ring_north), .VSWITCH(vswitch_ring_north), .VDDIO_Q(vddio_q_ring_north), .VCCHIB(vcchib_ring_north), .VDDIO(vddio_ring_north), .VCCD(vccd_ring_north), .VSSIO(vssio_ring), .VSSD(vssd_ring_north), .VSSIO_Q(vssio_q_ring_north)
     );
     // west: vddio power (clamped, ESD in pad)
     sky130_ef_io__vddio_hvc_clamped_pad u_pad_vddio_west_0 (
         .VDDIO_PAD(pad_vddio_west_0),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_west), .AMUXBUS_B(amuxbus_b_ring_west), .VDDA(vdda_ring_west), .VSSA(vssa_ring_west), .VSWITCH(vswitch_ring_west), .VDDIO_Q(vddio_q_ring_west), .VCCHIB(vcchib_ring_west), .VDDIO(vddio_ring_west), .VCCD(vccd_ring_west), .VSSIO(vssio_ring), .VSSD(vssd_ring_west), .VSSIO_Q(vssio_q_ring_west)
     );
     // south: vssio power (clamped, ESD in pad)
     sky130_ef_io__vssio_hvc_clamped_pad u_pad_vssio_south_0 (
         .VSSIO_PAD(pad_vssio_south_0),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_south), .AMUXBUS_B(amuxbus_b_ring_south), .VDDA(vdda_ring_south), .VSSA(vssa_ring_south), .VSWITCH(vswitch_ring_south), .VDDIO_Q(vddio_q_ring_south), .VCCHIB(vcchib_ring_south), .VDDIO(vddio_ring_south), .VCCD(vccd_ring_south), .VSSIO(vssio_ring), .VSSD(vssd_ring_south), .VSSIO_Q(vssio_q_ring_south)
     );
     // east: vssio power (clamped, ESD in pad)
     sky130_ef_io__vssio_hvc_clamped_pad u_pad_vssio_east_0 (
         .VSSIO_PAD(pad_vssio_east_0),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_east), .AMUXBUS_B(amuxbus_b_ring_east), .VDDA(vdda_ring_east), .VSSA(vssa_ring_east), .VSWITCH(vswitch_ring_east), .VDDIO_Q(vddio_q_ring_east), .VCCHIB(vcchib_ring_east), .VDDIO(vddio_ring_east), .VCCD(vccd_ring_east), .VSSIO(vssio_ring), .VSSD(vssd_ring_east), .VSSIO_Q(vssio_q_ring_east)
     );
     // north: vssio power (clamped, ESD in pad)
     sky130_ef_io__vssio_hvc_clamped_pad u_pad_vssio_north_0 (
         .VSSIO_PAD(pad_vssio_north_0),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_north), .AMUXBUS_B(amuxbus_b_ring_north), .VDDA(vdda_ring_north), .VSSA(vssa_ring_north), .VSWITCH(vswitch_ring_north), .VDDIO_Q(vddio_q_ring_north), .VCCHIB(vcchib_ring_north), .VDDIO(vddio_ring_north), .VCCD(vccd_ring_north), .VSSIO(vssio_ring), .VSSD(vssd_ring_north), .VSSIO_Q(vssio_q_ring_north)
     );
     // west: vssio power (clamped, ESD in pad)
     sky130_ef_io__vssio_hvc_clamped_pad u_pad_vssio_west_0 (
         .VSSIO_PAD(pad_vssio_west_0),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_west), .AMUXBUS_B(amuxbus_b_ring_west), .VDDA(vdda_ring_west), .VSSA(vssa_ring_west), .VSWITCH(vswitch_ring_west), .VDDIO_Q(vddio_q_ring_west), .VCCHIB(vcchib_ring_west), .VDDIO(vddio_ring_west), .VCCD(vccd_ring_west), .VSSIO(vssio_ring), .VSSD(vssd_ring_west), .VSSIO_Q(vssio_q_ring_west)
     );
     // east: vdda power (clamped, ESD in pad)
     sky130_ef_io__vdda_hvc_clamped_pad u_pad_vdda_east_0 (
         .VDDA_PAD(pad_vdda_east_0),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_east), .AMUXBUS_B(amuxbus_b_ring_east), .VDDA(vdda_ring_east), .VSSA(vssa_ring_east), .VSWITCH(vswitch_ring_east), .VDDIO_Q(vddio_q_ring_east), .VCCHIB(vcchib_ring_east), .VDDIO(vddio_ring_east), .VCCD(vccd_ring_east), .VSSIO(vssio_ring), .VSSD(vssd_ring_east), .VSSIO_Q(vssio_q_ring_east)
     );
     // north: vdda power (clamped, ESD in pad)
     sky130_ef_io__vdda_hvc_clamped_pad u_pad_vdda_north_0 (
         .VDDA_PAD(pad_vdda_north_0),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_north), .AMUXBUS_B(amuxbus_b_ring_north), .VDDA(vdda_ring_north), .VSSA(vssa_ring_north), .VSWITCH(vswitch_ring_north), .VDDIO_Q(vddio_q_ring_north), .VCCHIB(vcchib_ring_north), .VDDIO(vddio_ring_north), .VCCD(vccd_ring_north), .VSSIO(vssio_ring), .VSSD(vssd_ring_north), .VSSIO_Q(vssio_q_ring_north)
     );
     // east: vssa power (clamped, ESD in pad)
     sky130_ef_io__vssa_hvc_clamped_pad u_pad_vssa_east_0 (
         .VSSA_PAD(pad_vssa_east_0),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_east), .AMUXBUS_B(amuxbus_b_ring_east), .VDDA(vdda_ring_east), .VSSA(vssa_ring_east), .VSWITCH(vswitch_ring_east), .VDDIO_Q(vddio_q_ring_east), .VCCHIB(vcchib_ring_east), .VDDIO(vddio_ring_east), .VCCD(vccd_ring_east), .VSSIO(vssio_ring), .VSSD(vssd_ring_east), .VSSIO_Q(vssio_q_ring_east)
     );
     // north: vssa power (clamped, ESD in pad)
     sky130_ef_io__vssa_hvc_clamped_pad u_pad_vssa_north_0 (
         .VSSA_PAD(pad_vssa_north_0),
-        .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
+        .AMUXBUS_A(amuxbus_a_ring_north), .AMUXBUS_B(amuxbus_b_ring_north), .VDDA(vdda_ring_north), .VSSA(vssa_ring_north), .VSWITCH(vswitch_ring_north), .VDDIO_Q(vddio_q_ring_north), .VCCHIB(vcchib_ring_north), .VDDIO(vddio_ring_north), .VCCD(vccd_ring_north), .VSSIO(vssio_ring), .VSSD(vssd_ring_north), .VSSIO_Q(vssio_q_ring_north)
     );
 
     // Corner and filler cells are inserted by the pad-ring
@@ -664,7 +717,6 @@ module nce_die_chip_top (
         .link_dropped_o(link_dropped_o)
     );
 
-    wire unused_ok = unused_test;
 
 endmodule
 

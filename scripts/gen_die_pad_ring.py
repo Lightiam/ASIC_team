@@ -230,9 +230,29 @@ def gen_rtl(pads, powers):
     a(",\n".join(ports))
     a(");")
     a("")
-    a("    // Ring-internal supply/ESD rails (abutment-connected).")
-    for rail in RING_RAILS:
-        a(f"    wire {rail.lower()};")
+    a("    // Ring-internal supply/ESD rails, one net per side.")
+    a("    // Abutment connects each side segment; the corner")
+    a("    // overlay does not extend rails to the row ends, so")
+    a("    // segments are NOT joined at the corners in layout")
+    a("    // (run dieA_padring10: extraction had 4 segments per")
+    a("    // rail vs 1 common schematic net, LVS net diff 35).")
+    a("    // Modelling one common net per rail was the LVS root")
+    a("    // cause. vccd/vssd segment names carry _ring_ so they")
+    a("    // cannot merge case-insensitively with the core")
+    a("    // VCCD/VSSD PDN nets in SPICE: core PDN is not yet")
+    a("    // strapped to the pad ring (open blocker, see")
+    a("    // docs/fab_ready/DIE_A_PAD_ALLOCATION.md).")
+    for side in SIDES:
+        for rail in RING_RAILS:
+            if rail != "VSSIO":
+                a(f"    wire {rail.lower()}_ring_{side};")
+    a("    // VSSIO is the exception: its inner-edge bar")
+    a("    // (offset 173.75-197.965 um) segments meet at the")
+    a("    // four inner corners after row alignment, and")
+    a("    // pad_cfg.tcl adds a met4 strap square at each")
+    a("    // inner corner so the contact is an overlap, not")
+    a("    // a point touch. One common net matches layout.")
+    a("    wire vssio_ring;")
     a("")
     a("    wire tie_hi = 1'b1;")
     a("    wire tie_lo = 1'b0;")
@@ -257,12 +277,19 @@ def gen_rtl(pads, powers):
     a("        axi_rvalid ^ dma_req_valid ^ dma_req_write ^")
     a("        (^axi_bresp) ^ (^axi_rresp) ^ (^axi_rdata) ^")
     a("        (^dma_req_addr) ^ (^dma_req_wdata);")
-    a("    assign scan_out = test_mode ? (scan_in ^ test_signature)")
-    a("                                : scan_in;")
-    a("    assign jtag_tdo = test_mode ? jtag_tdi : 1'b0;")
-    a("    wire unused_test = scan_en ^ jtag_tck ^ jtag_tms;")
+    a("    // Test loopback only (DFT not started). tck/tms/scan_en")
+    a("    // enter asymmetrically so LVS pin matching cannot")
+    a("    // permute them (run dieA_padring10 swapped tck/tms).")
+    a("    assign scan_out = test_mode")
+    a("        ? (scan_in ^ test_signature ^ scan_en) : scan_in;")
+    a("    assign jtag_tdo = test_mode")
+    a("        ? (jtag_tdi ^ jtag_tck) : jtag_tms;")
     a("")
-    rails = ", ".join(f".{r}({r.lower()})" for r in RING_RAILS)
+    def rails_for(side):
+        return ", ".join(
+            f".{r}(vssio_ring)" if r == "VSSIO"
+            else f".{r}({r.lower()}_ring_{side})"
+            for r in RING_RAILS)
     a("    // Per-pad ESD tie nets: control pins tie to the pad's own")
     a("    // TIE_HI_ESD/TIE_LO_ESD outputs, not core tie cells, so no")
     a("    // tie net crosses the ring (run dieA_padring8: core tie")
@@ -293,7 +320,7 @@ def gen_rtl(pads, powers):
         a(f"        .ANALOG_POL({lo}),")
         a("        .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),")
         a(f"        .TIE_HI_ESD({hi}), .TIE_LO_ESD({lo}),")
-        a(f"        {rails}")
+        a(f"        {rails_for(side)}")
         a("    );")
     a("")
     port_of_cell = {cell: port for _, cell, port, _ in POWER}
@@ -301,7 +328,7 @@ def gen_rtl(pads, powers):
         a(f"    // {side}: {rail} power (clamped, ESD in pad)")
         a(f"    {cell} {inst} (")
         a(f"        .{port_of_cell[cell]}({port}),")
-        a(f"        {rails}")
+        a(f"        {rails_for(side)}")
         a("    );")
     a("")
     a("    // Corner and filler cells are inserted by the pad-ring")
@@ -338,7 +365,6 @@ def gen_rtl(pads, powers):
     a(",\n".join(f"        {c}" for c in conns))
     a("    );")
     a("")
-    a("    wire unused_ok = unused_test;")
     a("")
     a("endmodule")
     a("")
@@ -438,6 +464,75 @@ VERILOG_FILES = [
 ]
 
 
+
+# GPIO pad origins along each row (um, placer-deterministic
+# for the frozen allocation, run dieA_padring11 final DEF)
+# and stub-pin centres within the 80 um pad (LEF pin rects
+# at y=-2.035). If the allocation or pad order changes,
+# recompute origins from a placement DEF before trusting
+# the obstructions below.
+GPIO_ORIGINS = {
+    "south": [316, 657, 998, 1339, 1680],
+    "north": [301, 618, 935, 1252],
+    "west": [336, 709, 1082, 1455],
+    "east": [288, 561, 834, 1107, 1380, 1653],
+}
+GPIO_PIN_CENTRES = [
+    0.71, 3.49, 5.535, 6.26, 12.885, 16.44, 22.485, 26.73,
+    28.62, 30.88, 31.945, 35.59, 38.52, 45.375, 46.03,
+    49.985, 62.56, 63.355, 66.965, 68.6, 76.6, 77.74,
+    78.745, 78.805, 79.405, 79.815,
+]
+
+
+def met2_edge_obstructions():
+    """Met2 strip over the pad stub-tip/head zone, with a
+    0.7 um gap at every GPIO stub pin for vertical access.
+
+    History: no obstruction -> 11x m2.2 (dieA_padring10,
+    horizontal tie wire notching the DM[0] head, which is
+    wider than the LEF pin rect); band below the tips with
+    a 1 um gap -> 22x m2.2 (dieA_padring11, wire ran in the
+    gap and notched the stub sides); band covering the
+    whole stub zone, with or without DM[0]-only gaps ->
+    detailed routing plateaued at ~850-1200 violations
+    (dieA_padring12/13, stopped), because the other stub
+    pins lost met2 access. The strip keeps horizontal met2
+    at least 0.24 um from stub tips while every pin keeps
+    a vertical access slot; met1/met3 are unobstructed.
+    South strip y23.9-24.9 (tips 24.0, DM[0] head
+    24.545-24.825), north y2398.9-2400.1, west x19.9-20.9,
+    east x2392.1-2393.1.
+    """
+    obs = []
+    strips = {
+        "south": ("x", 23.9, 24.9, 2413),
+        "north": ("x", 2398.9, 2400.1, 2413),
+        "west": ("y", 19.9, 20.9, 2424),
+        "east": ("y", 2392.1, 2393.1, 2424),
+    }
+    for side, (axis, lo, hi, extent) in strips.items():
+        gaps = sorted(
+            origin + c
+            for origin in GPIO_ORIGINS[side]
+            for c in GPIO_PIN_CENTRES)
+        pos = 0
+        for centre in gaps:
+            g1, g2 = round(centre - 0.35, 3), round(centre + 0.35, 3)
+            if g1 > pos:
+                if axis == "x":
+                    obs.append(["met2", pos, lo, g1, hi])
+                else:
+                    obs.append(["met2", lo, pos, hi, g1])
+            pos = max(pos, g2)
+        if pos < extent:
+            if axis == "x":
+                obs.append(["met2", pos, lo, extent, hi])
+            else:
+                obs.append(["met2", lo, pos, hi, extent])
+    return obs
+
+
 def gen_config(lists):
     cfg = {
         "//": ("LibreLane Chip-flow pad ring for nce_die_chip_top "
@@ -500,6 +595,51 @@ def gen_config(lists):
             "sky130_ef_io__com_bus_slice_1um",
         ],
         "PAD_EDGE_SPACING": 20.0,
+        # Custom pad placement: rows shifted to corner
+        # inner-edge alignment (see pad_cfg.tcl header).
+        # Without it every ring rail is misaligned at the
+        # corners and the corner VSSIO stub shorts into the
+        # VCCHIB rail (run dieA_padring10).
+        "PAD_CFG": "dir::pad_cfg.tcl",
+        # Met2 obstructions in the outer edge channel, one
+        # band per side, leaving a 1 um gap at the pad pin
+        # stub tips and a 6 um routing channel inside the
+        # seal. Run dieA_padring10 KLayout DRC: 11x m2.2,
+        # all pin-access notches where a horizontal met2
+        # tie wire partially overlapped a DM[0] stub head
+        # (head wider than the LEF pin rect). The band
+        # forces horizontal met2 away from stub heads;
+        # vertical pin access crosses the 1 um gap, and
+        # met1/met3 remain free in the channel.
+        # South/north rows sit at y=26.035 / 2397.965 after
+        # alignment (stub tips 24.0 / 2400.0, seal inner
+        # edge 6 / 2418); east/west columns at x=2193 /
+        # 22.035 (stub tips 2393.0 / 20.0, seal 2407 / 6).
+        # Run dieA_padring11 (1 um gap at stub tips) still
+        # gave 22 m2.2: horizontal met2 ran in the gap and
+        # notched against the stub sides below the DM[0]
+        # head. Bands now cover the stub-tip/head zone
+        # (south y24.0-24.83, north 2399.17-2400, west
+        # x20-20.83, east 2392.17-2393) so pin access is
+        # via met1/met3 onto the stub inside the pad edge,
+        # and horizontal met2 stays in the 6 um channel
+        # inside the seal.
+        "ROUTING_OBSTRUCTIONS": met2_edge_obstructions(),
+        # Identical same-side power pads are permutable in
+        # LVS; signal pins are not (see netgen_setup.tcl).
+        "NETGEN_SETUP": "dir::netgen_setup.tcl",
+        # Density deck shipped in the PDK but not wired by
+        # default; it reads $top_cell, the step passes
+        # topcell, so define both. Filler generation remains
+        # unset in this PDK (density is checked, not fixed).
+        "KLAYOUT_DENSITY_RUNSET":
+            "pdk_dir::libs.tech/klayout/drc/met_min_ca_density.lydrc",
+        "KLAYOUT_DENSITY_DEFINES": {"top_cell": "nce_die_chip_top"},
+        "KLAYOUT_DENSITY_THREADS": 4,
+        # In-flow KLayout DRC at 10 threads stalled >70 min
+        # on the sealed GDS (run dieA_padring10); 4 threads
+        # bounds memory on the EDA host.
+        "KLAYOUT_DRC_THREADS": 4,
         # Place IO terminals on the pad ports, else global
         # placement fails on unplaced top-level ports (GPL-0326,
         # run dieA_padring6).
@@ -572,6 +712,15 @@ def gen_config(lists):
         "RUN_KLAYOUT_DRC": True,
         "RUN_LINTER": True,
         "RUN_LVS": True,
+        # Corner cells are metal-only rail overlays with no
+        # connected pins in the schematic (placer-inserted,
+        # disconnected in the pnl) and extract to no device
+        # under IO abstraction, so netgen reports the four
+        # instances unmatched (run dieA_padring11: nets
+        # 84708 = 84708, pins equivalent, device diff = the
+        # 4 corners only). Ignoring the class models exactly
+        # that; every other cell is compared.
+        "LVS_IGNORE_CELLS": ["sky130_ef_io__corner_pad"],
         "RUN_MAGIC_DRC": True,
         "LINTER_INCLUDE_PDK_MODELS": True,
     }

@@ -230,3 +230,20 @@ $60k lot envelope / $10k pre-round cap.
 **Dual/full photonic remains NOT fab-ready.** Standalone die,
 Die A core top and dual product claims stay separate; this
 allocation closes the table, not the ring.
+
+## 8. Placement update — 17 Dec 2026 evening (supersedes §5 status)
+
+Pad/ESD ring placement has now run on the primary EDA host:
+run `dieA_padring8`, LibreLane Chip flow, wrapper
+`nce_die_chip_top`, 51-cell ring (19 signal/test + 28 power +
+4 corners) on the kept 2413 × 2424 µm outline, 250 µm band
+(unwrapped GPIO 197.965 µm + 20 µm edge + 32 µm channel).
+Evidence, STA corner table, DRC/LVS disposition and the
+allocation differences vs §3–4 above (bridge pairs, DFT count,
+aux pads, 250 vs 271 µm band, product bump route) are recorded
+in `DIE_A_PAD_ALLOCATION.md` §6–6a. Headline: ring placed and
+routed, antenna/DRT/XOR 0, KLayout DRC 3 m2.2 errors, Magic DRC
+and LVS BLOCKED on IO-cell abstraction (not waived), seal ring
+not placed (no PDK script), STA clean on the pruned wrapper with
+pad delay excluded. Gate G-02 remains open; dual/full photonic
+remains NOT fab-ready.

@@ -1,0 +1,619 @@
+#!/usr/bin/env python3
+"""Generate the Die A pad-ring allocation and chip wrapper (gate G-02).
+
+Source of truth: the frozen logical pin list of nce_die_top
+(docs/fab_ready/DIE_TOP_PINLIST.md, 264 signal pins). Every logical pin
+gets exactly one disposition in each of two physical realisations that
+share one allocation table:
+
+  lot     -- serial-bridge wirebond ring, 51 ring cells on the kept
+             2413 x 2424 um die outline, 250 um/side band.
+  product -- bump array on the product substrate, same dispositions,
+             DMA and PHY lanes as bumps, host AXI serialised.
+
+Outputs (repo-relative):
+  rtl/top/nce_die_chip_top.sv          pad-ring wrapper (lot ring)
+  flow/nce_die_chip/config.json        LibreLane Chip-flow config
+  flow/nce_die_chip/pin_list.csv       ring order as placed
+  docs/fab_ready/DIE_A_PAD_ALLOCATION.csv  all 264 logical pins + added
+
+This is a design artefact for gate G-02. It does not make the dual-die
+product fab-ready: bridge-endpoint integration, DFT, PHY/SerDes,
+photonics, packaging and the product bump library are not proven.
+See docs/fab_ready/DIE_A_PAD_ALLOCATION.md.
+"""
+import csv
+import io
+import json
+import os
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+
+# (name, width, direction, group, lot disposition, product disposition)
+# direction is from the die top's point of view.
+SIGNALS = [
+    ("clk_i", 1, "in", "clock_reset_role", "pad", "bump"),
+    ("rst_ni", 1, "in", "clock_reset_role", "pad", "bump"),
+    ("role_host_i", 1, "in", "clock_reset_role", "pad", "bump"),
+    ("s_axi_awaddr_i", 32, "in", "host_axi", "serialised_bridge", "serialised_bridge"),
+    ("s_axi_awprot_i", 3, "in", "host_axi", "serialised_bridge", "serialised_bridge"),
+    ("s_axi_awvalid_i", 1, "in", "host_axi", "serialised_bridge", "serialised_bridge"),
+    ("s_axi_awready_o", 1, "out", "host_axi", "serialised_bridge", "serialised_bridge"),
+    ("s_axi_wdata_i", 32, "in", "host_axi", "serialised_bridge", "serialised_bridge"),
+    ("s_axi_wstrb_i", 4, "in", "host_axi", "serialised_bridge", "serialised_bridge"),
+    ("s_axi_wvalid_i", 1, "in", "host_axi", "serialised_bridge", "serialised_bridge"),
+    ("s_axi_wready_o", 1, "out", "host_axi", "serialised_bridge", "serialised_bridge"),
+    ("s_axi_bresp_o", 2, "out", "host_axi", "serialised_bridge", "serialised_bridge"),
+    ("s_axi_bvalid_o", 1, "out", "host_axi", "serialised_bridge", "serialised_bridge"),
+    ("s_axi_bready_i", 1, "in", "host_axi", "serialised_bridge", "serialised_bridge"),
+    ("s_axi_araddr_i", 32, "in", "host_axi", "serialised_bridge", "serialised_bridge"),
+    ("s_axi_arprot_i", 3, "in", "host_axi", "serialised_bridge", "serialised_bridge"),
+    ("s_axi_arvalid_i", 1, "in", "host_axi", "serialised_bridge", "serialised_bridge"),
+    ("s_axi_arready_o", 1, "out", "host_axi", "serialised_bridge", "serialised_bridge"),
+    ("s_axi_rdata_o", 32, "out", "host_axi", "serialised_bridge", "serialised_bridge"),
+    ("s_axi_rresp_o", 2, "out", "host_axi", "serialised_bridge", "serialised_bridge"),
+    ("s_axi_rvalid_o", 1, "out", "host_axi", "serialised_bridge", "serialised_bridge"),
+    ("s_axi_rready_i", 1, "in", "host_axi", "serialised_bridge", "serialised_bridge"),
+    ("irq_o", 1, "out", "status", "pad", "bump"),
+    ("cpu_stall_o", 1, "out", "status", "pad", "bump"),
+    ("mem_req_valid_o", 1, "out", "dma", "tie_off_unused", "bump"),
+    ("mem_req_write_o", 1, "out", "dma", "tie_off_unused", "bump"),
+    ("mem_req_addr_o", 32, "out", "dma", "tie_off_unused", "bump"),
+    ("mem_req_wdata_o", 32, "out", "dma", "tie_off_unused", "bump"),
+    ("mem_req_ready_i", 1, "in", "dma", "tie_off_unused", "bump"),
+    ("mem_rsp_valid_i", 1, "in", "dma", "tie_off_unused", "bump"),
+    ("mem_rsp_rdata_i", 32, "in", "dma", "tie_off_unused", "bump"),
+    ("mem_rsp_error_i", 1, "in", "dma", "tie_off_unused", "bump"),
+    ("link_tx_o", 1, "out", "link", "pad", "phy_internal"),
+    ("link_rx_i", 1, "in", "link", "pad", "phy_internal"),
+    ("link_busy_o", 1, "out", "link", "pad", "bump"),
+    ("link_timeout_o", 1, "out", "link", "pad", "bump"),
+    ("link_crc_error_o", 1, "out", "link", "pad", "bump"),
+    ("link_dropped_o", 1, "out", "link", "pad", "bump"),
+]
+
+# Direct pads in the lot ring, by side. South faces the carrier/host
+# edge, east faces the companion-die / optical edge, north carries the
+# test reserve, west the debug reserve. The product bump map keeps the
+# same edge association for the PHY lane region (east).
+PAD_SIDE = {
+    "clk_i": "south", "rst_ni": "south", "role_host_i": "south",
+    "irq_o": "south", "cpu_stall_o": "south",
+    "link_tx_o": "east", "link_rx_i": "east", "link_busy_o": "east",
+    "link_timeout_o": "east", "link_crc_error_o": "east",
+    "link_dropped_o": "east",
+}
+
+# Added pins, not in the 264: test reserve (DFT design not started;
+# pads placed so ring length, ESD and seal are proven with the final
+# slot count, function is loopback only and is not a DFT claim).
+TEST_PINS = [
+    ("test_mode", "in", "north"),
+    ("scan_en", "in", "north"),
+    ("scan_in", "in", "north"),
+    ("scan_out", "out", "north"),
+    ("jtag_tck", "in", "west"),
+    ("jtag_tms", "in", "west"),
+    ("jtag_tdi", "in", "west"),
+    ("jtag_tdo", "out", "west"),
+]
+
+# Power/ground pads, clamped variants only (ESD clamp in the pad).
+# (rail key, cell, pad port name, sides with one pad each)
+# Totals: VCCD 8, VSSD 8, VDDIO 4, VSSIO 4, VDDA 2, VSSA 2 = 28.
+POWER = [
+    ("vccd", "sky130_ef_io__vccd_lvc_clamped_pad", "VCCD_PAD",
+     ["south", "south", "east", "east", "north", "north", "west", "west"]),
+    ("vssd", "sky130_ef_io__vssd_lvc_clamped_pad", "VSSD_PAD",
+     ["south", "south", "east", "east", "north", "north", "west", "west"]),
+    ("vddio", "sky130_ef_io__vddio_hvc_clamped_pad", "VDDIO_PAD",
+     ["south", "east", "north", "west"]),
+    ("vssio", "sky130_ef_io__vssio_hvc_clamped_pad", "VSSIO_PAD",
+     ["south", "east", "north", "west"]),
+    ("vdda", "sky130_ef_io__vdda_hvc_clamped_pad", "VDDA_PAD",
+     ["east", "north"]),
+    ("vssa", "sky130_ef_io__vssa_hvc_clamped_pad", "VSSA_PAD",
+     ["east", "north"]),
+]
+
+# Added product-only allocation (bumps, no lot pad): PHY lanes
+# 2x200G PAM-4 per direction baseline (fallback 4x100G doubles the
+# lane pairs), reference clock, PHY control reserve, power scaling.
+# Optical I/O is on the photonic bridge, not on this die: zero bumps,
+# east-edge keep-out only.
+PRODUCT_ADDED = [
+    ("phy_tx_p[1:0]", 2, "out", "phy_lane", "reserved_no_pad", "bump"),
+    ("phy_tx_n[1:0]", 2, "out", "phy_lane", "reserved_no_pad", "bump"),
+    ("phy_rx_p[1:0]", 2, "in", "phy_lane", "reserved_no_pad", "bump"),
+    ("phy_rx_n[1:0]", 2, "in", "phy_lane", "reserved_no_pad", "bump"),
+    ("phy_refclk_p", 1, "in", "phy_lane", "reserved_no_pad", "bump"),
+    ("phy_refclk_n", 1, "in", "phy_lane", "reserved_no_pad", "bump"),
+    ("phy_ctrl[7:0]", 8, "inout", "phy_lane", "reserved_no_pad", "bump"),
+    ("vdd_core_bump[15:0]", 16, "power", "power", "pad_x8", "bump"),
+    ("vss_core_bump[15:0]", 16, "power", "power", "pad_x8", "bump"),
+    ("vdd_io_bump[7:0]", 8, "power", "power", "pad_x4", "bump"),
+    ("vss_io_bump[7:0]", 8, "power", "power", "pad_x4", "bump"),
+    ("vdd_aux_phy_bump[7:0]", 8, "power", "power", "pad_x2", "bump"),
+    ("vss_aux_phy_bump[7:0]", 8, "power", "power", "pad_x2", "bump"),
+]
+
+# Unwrapped GPIO: 80x197.965 um, same height/pin geometry as the
+# power and filler cells. The wrapped variant is 13 um taller with
+# ring pins offset +13 um, which breaks connect_by_abutment against
+# filler cells (PAD-0002, run dieA_padring5).
+GPIO_CELL = "sky130_ef_io__gpiov2_pad"
+CORNER_CELL = "sky130_ef_io__corner_pad"
+RING_RAILS = ["AMUXBUS_A", "AMUXBUS_B", "VDDA", "VSSA", "VSWITCH",
+              "VDDIO_Q", "VCCHIB", "VDDIO", "VCCD", "VSSIO", "VSSD",
+              "VSSIO_Q"]
+SIDES = ["south", "east", "north", "west"]
+
+
+def direct_pads():
+    """(core net, pad port, instance, direction, side) for lot pads."""
+    out = []
+    for name, width, direction, group, lot, _ in SIGNALS:
+        if lot == "pad":
+            assert width == 1
+            base = name[:-2] if name.endswith(("_i", "_o")) else name
+            if name == "rst_ni":
+                base = "rst_n"
+            out.append((name, f"pad_{base}", f"u_pad_{base}",
+                        direction, PAD_SIDE[name]))
+    for name, direction, side in TEST_PINS:
+        out.append((name, f"pad_{name}", f"u_pad_{name}", direction, side))
+    return out
+
+
+def power_pads():
+    """(instance, cell, pad port, side, rail key)."""
+    out = []
+    counters = {}
+    for rail, cell, port, sides in POWER:
+        for side in sides:
+            i = counters.get((rail, side), 0)
+            counters[(rail, side)] = i + 1
+            out.append((f"u_pad_{rail}_{side}_{i}", cell,
+                        f"pad_{rail}_{side}_{i}", side, rail))
+    return out
+
+
+def interleave(signal_insts, power_insts):
+    if not power_insts:
+        return signal_insts
+    step = max(1, len(signal_insts) // len(power_insts))
+    out, p = [], 0
+    for i, inst in enumerate(signal_insts):
+        if p < len(power_insts) and i > 0 and i % step == 0:
+            out.append(power_insts[p]); p += 1
+        out.append(inst)
+    out.extend(power_insts[p:])
+    return out
+
+
+def side_lists(pads, powers):
+    lists = {}
+    for side in SIDES:
+        sig = [inst for _, _, inst, _, s in pads if s == side]
+        pwr = [inst for inst, _, _, s, _ in powers if s == side]
+        lists[side] = interleave(sig, pwr)
+    return lists
+
+
+def gen_rtl(pads, powers):
+    lines = []
+    a = lines.append
+    a("// " + "-" * 75)
+    a("// nce_die_chip_top -- pad-ring wrapper for nce_die_top (gate G-02).")
+    a("// GENERATED by scripts/gen_die_pad_ring.py -- do not hand-edit.")
+    a("//")
+    a(f"// Lot ring: {len(pads)} signal/test pads ({GPIO_CELL},")
+    a(f"// 80 x 197.965 um) + {len(powers)} clamped power pads (75 um wide)")
+    a("// + 4 corner pads, on the kept 2413 x 2424 um die outline with a")
+    a("// 250 um/side band (core 1913 x 1924 um). Of the 264 logical")
+    a("// pins, 11 leave the die as pads; host AXI (152) is serialised")
+    a("// behind the bridge endpoint and DMA (101) is tied off unused in")
+    a("// the lot -- both dispositions are in the allocation table")
+    a("// (docs/fab_ready/DIE_A_PAD_ALLOCATION.md), shared with the")
+    a("// product bump map. Bridge-endpoint integration and DFT are")
+    a("// not started: serialised-group inputs are tied low here and")
+    a("// test pads are loopback reserve only, so this wrapper proves")
+    a("// the ring, not a functional product chip. NOT fab-ready.")
+    a("// " + "-" * 75)
+    a("")
+    a("`timescale 1ns/1ps")
+    a("`default_nettype none")
+    a("")
+    a("module nce_die_chip_top (")
+    ports = [f"    inout  wire {port}" for _, port, _, _, _ in pads]
+    ports += [f"    inout  wire {port}" for _, _, port, _, _ in powers]
+    a(",\n".join(ports))
+    a(");")
+    a("")
+    a("    // Ring-internal supply/ESD rails (abutment-connected).")
+    for rail in RING_RAILS:
+        a(f"    wire {rail.lower()};")
+    a("")
+    a("    wire tie_hi = 1'b1;")
+    a("    wire tie_lo = 1'b0;")
+    a("")
+    a("    // Core-side nets for padded signals.")
+    for name, _, _, _, _ in pads:
+        a(f"    wire {name};")
+    a("")
+    a("    // Serialised / tied-off groups: outputs kept observable")
+    a("    // through the test signature below so synthesis does not")
+    a("    // prune the cones; inputs tied to their idle values")
+    a("    // (AXI valids low, DMA ready/response low).")
+    a("    wire [31:0] sig_awaddr = 32'b0;")
+    a("    wire        axi_awready, axi_wready, axi_bvalid;")
+    a("    wire [1:0]  axi_bresp, axi_rresp;")
+    a("    wire        axi_arready, axi_rvalid;")
+    a("    wire [31:0] axi_rdata;")
+    a("    wire        dma_req_valid, dma_req_write;")
+    a("    wire [31:0] dma_req_addr, dma_req_wdata;")
+    a("    wire        test_signature =")
+    a("        axi_awready ^ axi_wready ^ axi_bvalid ^ axi_arready ^")
+    a("        axi_rvalid ^ dma_req_valid ^ dma_req_write ^")
+    a("        (^axi_bresp) ^ (^axi_rresp) ^ (^axi_rdata) ^")
+    a("        (^dma_req_addr) ^ (^dma_req_wdata);")
+    a("    assign scan_out = test_mode ? (scan_in ^ test_signature)")
+    a("                                : scan_in;")
+    a("    assign jtag_tdo = test_mode ? jtag_tdi : 1'b0;")
+    a("    wire unused_test = scan_en ^ jtag_tck ^ jtag_tms;")
+    a("")
+    rails = ", ".join(f".{r}({r.lower()})" for r in RING_RAILS)
+    for core_net, port, inst, direction, side in pads:
+        a(f"    // {side}: {core_net} ({direction})")
+        a(f"    {GPIO_CELL} {inst} (")
+        a(f"        .PAD({port}),")
+        if direction == "in":
+            a(f"        .IN({core_net}), .IN_H(), .OUT(tie_lo),")
+            a("        .OE_N(tie_hi), .INP_DIS(tie_lo), .DM(3'b001),")
+        else:
+            a(f"        .IN(), .IN_H(), .OUT({core_net}),")
+            a("        .OE_N(tie_lo), .INP_DIS(tie_hi), .DM(3'b110),")
+        a("        .HLD_H_N(tie_hi), .HLD_OVR(tie_lo),")
+        a("        .ENABLE_H(tie_hi), .ENABLE_INP_H(tie_hi),")
+        a("        .ENABLE_VDDA_H(tie_hi), .ENABLE_VSWITCH_H(tie_hi),")
+        a("        .ENABLE_VDDIO(tie_hi), .IB_MODE_SEL(tie_lo),")
+        a("        .VTRIP_SEL(tie_lo), .SLOW(tie_lo),")
+        a("        .ANALOG_EN(tie_lo), .ANALOG_SEL(tie_lo),")
+        a("        .ANALOG_POL(tie_lo),")
+        a("        .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),")
+        a("        .TIE_HI_ESD(), .TIE_LO_ESD(),")
+        a(f"        {rails}")
+        a("    );")
+    a("")
+    port_of_cell = {cell: port for _, cell, port, _ in POWER}
+    for inst, cell, port, side, rail in powers:
+        a(f"    // {side}: {rail} power (clamped, ESD in pad)")
+        a(f"    {cell} {inst} (")
+        a(f"        .{port_of_cell[cell]}({port}),")
+        a(f"        {rails}")
+        a("    );")
+    a("")
+    a("    // Corner and filler cells are inserted by the pad-ring")
+    a("    // placer (PAD_CORNER / PAD_FILLERS), not instantiated here:")
+    a("    // the corner cell has no synthesis blackbox in the flow")
+    a("    // and the placer owns rail continuity at the corners.")
+    a("")
+    a("    nce_die_top u_die (")
+    conns = [
+        ".clk_i(clk_i)", ".rst_ni(rst_ni)", ".role_host_i(role_host_i)",
+        ".s_axi_awaddr_i(sig_awaddr)", ".s_axi_awprot_i(3'b0)",
+        ".s_axi_awvalid_i(tie_lo)", ".s_axi_awready_o(axi_awready)",
+        ".s_axi_wdata_i(32'b0)", ".s_axi_wstrb_i(4'b0)",
+        ".s_axi_wvalid_i(tie_lo)", ".s_axi_wready_o(axi_wready)",
+        ".s_axi_bresp_o(axi_bresp)", ".s_axi_bvalid_o(axi_bvalid)",
+        ".s_axi_bready_i(tie_lo)",
+        ".s_axi_araddr_i(32'b0)", ".s_axi_arprot_i(3'b0)",
+        ".s_axi_arvalid_i(tie_lo)", ".s_axi_arready_o(axi_arready)",
+        ".s_axi_rdata_o(axi_rdata)", ".s_axi_rresp_o(axi_rresp)",
+        ".s_axi_rvalid_o(axi_rvalid)", ".s_axi_rready_i(tie_lo)",
+        ".irq_o(irq_o)", ".cpu_stall_o(cpu_stall_o)",
+        ".mem_req_valid_o(dma_req_valid)",
+        ".mem_req_write_o(dma_req_write)",
+        ".mem_req_addr_o(dma_req_addr)",
+        ".mem_req_wdata_o(dma_req_wdata)",
+        ".mem_req_ready_i(tie_lo)", ".mem_rsp_valid_i(tie_lo)",
+        ".mem_rsp_rdata_i(32'b0)", ".mem_rsp_error_i(tie_lo)",
+        ".link_tx_o(link_tx_o)", ".link_rx_i(link_rx_i)",
+        ".link_busy_o(link_busy_o)",
+        ".link_timeout_o(link_timeout_o)",
+        ".link_crc_error_o(link_crc_error_o)",
+        ".link_dropped_o(link_dropped_o)",
+    ]
+    a(",\n".join(f"        {c}" for c in conns))
+    a("    );")
+    a("")
+    a("    wire unused_ok = unused_test;")
+    a("")
+    a("endmodule")
+    a("")
+    a("`default_nettype wire")
+    a("")
+    return "\n".join(lines)
+
+
+# Blackbox declarations for the pad cells: the open PDK Verilog model
+# has no gpiov2_pad_wrapped module and the Chip flow does not
+# auto-blackbox PAD_* cells (verified: synthesis fails with
+# "Module ... is not part of the design" without these). Pin lists
+# and directions are from the PDK LEF (sky130_ef_io.lef).
+PAD_CELL_PINS = {
+    GPIO_CELL: [
+        ("AMUXBUS_A", "inout"), ("AMUXBUS_B", "inout"),
+        ("ANALOG_EN", "input"), ("ANALOG_POL", "input"),
+        ("ANALOG_SEL", "input"), ("DM", "input[2:0]"),
+        ("ENABLE_H", "input"), ("ENABLE_INP_H", "input"),
+        ("ENABLE_VDDA_H", "input"), ("ENABLE_VDDIO", "input"),
+        ("ENABLE_VSWITCH_H", "input"), ("HLD_H_N", "input"),
+        ("HLD_OVR", "input"), ("IB_MODE_SEL", "input"),
+        ("IN", "output"), ("IN_H", "output"), ("INP_DIS", "input"),
+        ("OE_N", "input"), ("OUT", "input"), ("PAD", "inout"),
+        ("PAD_A_ESD_0_H", "inout"), ("PAD_A_ESD_1_H", "inout"),
+        ("PAD_A_NOESD_H", "inout"), ("SLOW", "input"),
+        ("TIE_HI_ESD", "output"), ("TIE_LO_ESD", "output"),
+        ("VCCD", "inout"), ("VCCHIB", "inout"), ("VDDA", "inout"),
+        ("VDDIO", "inout"), ("VDDIO_Q", "inout"), ("VSSA", "inout"),
+        ("VSSD", "inout"), ("VSSIO", "inout"), ("VSSIO_Q", "inout"),
+        ("VSWITCH", "inout"), ("VTRIP_SEL", "input"),
+    ],
+}
+for _rail, _cell, _port, _sides in POWER:
+    PAD_CELL_PINS[_cell] = [
+        ("AMUXBUS_A", "inout"), ("AMUXBUS_B", "inout"),
+        (_port, "inout"),
+    ] + [(r, "inout") for r in RING_RAILS]
+
+
+def gen_blackbox():
+    lines = [
+        "// Pad-cell blackbox declarations for synthesis (gate G-02).",
+        "// GENERATED by scripts/gen_die_pad_ring.py; pin lists from",
+        "// the open PDK LEF. Layout views come from PAD_LEFS/GDS.",
+        "",
+    ]
+    for cell, pins in PAD_CELL_PINS.items():
+        lines.append("(* blackbox *)")
+        decls = []
+        for name, direction in pins:
+            if direction == "input[2:0]":
+                decls.append(f"    input wire [2:0] {name}")
+            else:
+                decls.append(f"    {direction} wire {name}")
+        lines.append(f"module {cell} (")
+        lines.append(",\n".join(decls))
+        lines.append(");")
+        lines.append("endmodule")
+        lines.append("")
+    return "\n".join(lines)
+
+
+# Verilog closure: config_padband files plus the wrapper.
+VERILOG_FILES = [
+    "dir::../../rtl/link/nce_tfln_pkg.sv",
+    "dir::../../rtl/core/nce_int8_dot4.sv",
+    "dir::../../rtl/core/nce_int18_to_fp32.sv",
+    "dir::../../rtl/core/nce_fp32_decode.sv",
+    "dir::../../rtl/core/nce_fp32_add_special.sv",
+    "dir::../../rtl/core/nce_fp32_addsub_raw.sv",
+    "dir::../../rtl/core/nce_fp32_align.sv",
+    "dir::../../rtl/core/nce_fp32_normalize.sv",
+    "dir::../../rtl/core/nce_fp32_round_pack.sv",
+    "dir::../../rtl/core/nce_fp32_add.sv",
+    "dir::../../rtl/core/nce_fp32_accumulator.sv",
+    "dir::../../rtl/core/nce_int8_mac_lane.sv",
+    "dir::../../rtl/core/nce_int8_simd8_mac.sv",
+    "dir::../../rtl/memory/nce_regfile_16x256.sv",
+    "dir::../../rtl/memory/nce_register_banks.sv",
+    "dir::../../rtl/control/nce_int8_command_decoder.sv",
+    "dir::../../rtl/core/nce_int8_register_mac_core.sv",
+    "dir::../../rtl/core/nce_int8_command_core.sv",
+    "dir::../../rtl/bus/nce_axi4lite_frontend.sv",
+    "dir::../../rtl/bus/nce_axi4lite_master_adapter.sv",
+    "dir::../../rtl/bus/nce_axi_csr_backend.sv",
+    "dir::../../rtl/host_if/lr_host_if_integrated.v",
+    "dir::../../rtl/host_if/lr_axi_backend_router.v",
+    "dir::../../rtl/top/nce_axi_host_if_top.sv",
+    "dir::../../rtl/link/nce_tfln_serializer.sv",
+    "dir::../../rtl/link/nce_tfln_deserializer.sv",
+    "dir::../../rtl/link/nce_tfln_link_initiator.sv",
+    "dir::../../rtl/link/nce_tfln_link_target.sv",
+    "dir::../../rtl/top/nce_die_top.sv",
+    "dir::../../rtl/top/nce_die_chip_top.sv",
+    "dir::../../rtl/top/nce_die_pad_blackbox.v",
+]
+
+
+def gen_config(lists):
+    cfg = {
+        "//": ("LibreLane Chip-flow pad ring for nce_die_chip_top "
+               "(gate G-02). GENERATED by scripts/gen_die_pad_ring.py. "
+               "Die outline kept at 2413x2424 um, core 1913x1924 um, "
+               "250 um/side band: pad height 197.965 um + 20 um edge "
+               "spacing + ~32 um inner channel. Knobs copied from the "
+               "proven dieA_padband1 config; PAD_* values are "
+               "design-supplied (the open PDK config provides no "
+               "Chip-flow defaults and no seal-ring script, so "
+               "KLayout.SealRing is expected to skip -- seal ring "
+               "ownership is a finishing decision, not claimed here). "
+               "NOT fab-ready. See docs/fab_ready/"
+               "DIE_A_PAD_ALLOCATION.md."),
+        "meta": {"version": 2, "flow": "Chip"},
+        "DESIGN_NAME": "nce_die_chip_top",
+        "PDK": "sky130A",
+        "STD_CELL_LIBRARY": "sky130_fd_sc_hd",
+        "CLOCK_PERIOD": 40.0,
+        "CLOCK_PORT": "pad_clk",
+        "VERILOG_FILES": VERILOG_FILES,
+        "PNR_SDC_FILE": "dir::chip_pnr.sdc",
+        "SIGNOFF_SDC_FILE": "dir::chip.sdc",
+        "FP_SIZING": "absolute",
+        "DIE_AREA": [0, 0, 2413, 2424],
+        "CORE_AREA": [250, 250, 2163, 2174],
+        "FP_CORE_UTIL": 15,
+        "PL_TARGET_DENSITY_PCT": 40,
+        "GRT_ADJUSTMENT": 0.4,
+        "GRT_ALLOW_CONGESTION": True,
+        "GRT_ANTENNA_REPAIR_JUMPER_ONLY": True,
+        "DRT_ANTENNA_REPAIR_ITERS": 8,
+        "DESIGN_REPAIR_MAX_SLEW_PCT": 45,
+        "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
+        "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
+        "RSZ_CORNERS": [
+            "nom_tt_025C_1v80", "nom_ss_100C_1v60", "nom_ff_n40C_1v95",
+            "max_ss_100C_1v60", "max_tt_025C_1v80", "max_ff_n40C_1v95",
+        ],
+        "VDD_NETS": ["VCCD"],
+        "GND_NETS": ["VSSD"],
+        "PAD_SOUTH": lists["south"],
+        "PAD_EAST": lists["east"],
+        "PAD_NORTH": lists["north"],
+        "PAD_WEST": lists["west"],
+        "PAD_CORNER": [CORNER_CELL],
+        "PAD_FILLERS": [
+            "sky130_ef_io__com_bus_slice_20um",
+            "sky130_ef_io__com_bus_slice_10um",
+            "sky130_ef_io__com_bus_slice_5um",
+            "sky130_ef_io__com_bus_slice_1um",
+        ],
+        "PAD_EDGE_SPACING": 20.0,
+        # Place IO terminals on the pad ports, else global
+        # placement fails on unplaced top-level ports (GPL-0326,
+        # run dieA_padring6).
+        "PAD_PLACE_IO_TERMINALS": [
+            GPIO_CELL + "/PAD",
+        ] + [cell + "/" + port for _, cell, port, _ in POWER],
+        "PAD_SITE_NAME": "sky130_ef_io_site",
+        "PAD_CORNER_SITE_NAME": "sky130_ef_io_corner_site",
+        "PAD_FAKE_SITES": {
+            "sky130_ef_io_site": [1.0, 197.965],
+            # Corner site must match the corner cell (200x204 um):
+            # the placer subtracts corner-site width/height from
+            # each side; a 1 um width overflows the IO row
+            # (PAD-0119, run dieA_padring4).
+            "sky130_ef_io_corner_site": [200.0, 204.0],
+        },
+        "PAD_LEFS": [
+            "pdk_dir::libs.ref/sky130_fd_io/lef/sky130_ef_io.lef",
+            "pdk_dir::libs.ref/sky130_fd_io/lef/sky130_fd_io.lef",
+        ],
+        # fd_io first: ef_io cells reference fd_io overlay cells,
+        # and Magic errors on undefined subcells if ef_io is read
+        # first (run dieA_padring7, stage 59).
+        "PAD_GDS": [
+            "pdk_dir::libs.ref/sky130_fd_io/gds/sky130_fd_io.gds",
+            "pdk_dir::libs.ref/sky130_fd_io/gds/sky130_ef_io.gds",
+        ],
+        "PAD_VERILOG_MODELS": [
+            "pdk_dir::libs.ref/sky130_fd_io/verilog/sky130_ef_io.v",
+        ],
+        "PAD_SPICE_MODELS": [
+            "pdk_dir::libs.ref/sky130_fd_io/spice/sky130_fd_io.spice",
+        ],
+        "PAD_CDLS": [
+            "pdk_dir::libs.ref/sky130_fd_io/cdl/sky130_ef_io.cdl",
+        ],
+        # Pad macros have optional outputs (IN_H, analog ESD taps,
+        # TIE_HI/LO_ESD; IN on output pads) intentionally left
+        # unconnected -- 36 critical disconnected pins otherwise
+        # (run dieA_padring7, stage 48). Signal/power pins are all
+        # connected; this ignores only the macro optional pins.
+        "IGNORE_DISCONNECTED_MODULES": [
+            "sky130_fd_sc_hd__conb_1",
+            GPIO_CELL,
+        ] + [cell for _, cell, _, _ in POWER],
+        # Magic reads the full PDK IO GDS libraries and reports
+        # library-cell errors (unclosed boundary, cell placed on
+        # itself) that are not in this design; with error capture
+        # on, streamout is fatal after "GDS Write Complete"
+        # (runs dieA_padring7/8). Capture off; the log is still
+        # archived and DRC/LVS/XOR check the result.
+        "MAGIC_CAPTURE_ERRORS": False,
+        "RUN_KLAYOUT_DRC": True,
+        "RUN_LINTER": True,
+        "RUN_LVS": True,
+        "RUN_MAGIC_DRC": True,
+        "LINTER_INCLUDE_PDK_MODELS": True,
+    }
+    return cfg
+
+
+def gen_pin_list(pads, powers, lists):
+    order = {}
+    for side in SIDES:
+        for i, inst in enumerate(lists[side]):
+            order[inst] = (side, i)
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["pad_port", "instance", "cell", "core_signal",
+                "direction", "side", "position_on_side"])
+    for core_net, port, inst, direction, side in pads:
+        w.writerow([port, inst, GPIO_CELL, core_net, direction,
+                    side, order[inst][1]])
+    for inst, cell, port, side, rail in powers:
+        w.writerow([port, inst, cell, rail, "power", side,
+                    order[inst][1]])
+    for corner in ["sw", "se", "ne", "nw"]:
+        w.writerow(["", f"u_pad_corner_{corner}", CORNER_CELL, "",
+                    "corner", corner, ""])
+    return buf.getvalue()
+
+
+def gen_allocation_csv():
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["pin", "bit", "direction", "group",
+                "lot_wirebond", "product_bump", "in_264"])
+    total = 0
+    for name, width, direction, group, lot, product in SIGNALS:
+        for bit in range(width):
+            pin = name if width == 1 else f"{name}[{bit}]"
+            w.writerow([pin, bit if width > 1 else "", direction,
+                        group, lot, product, "yes"])
+            total += 1
+    assert total == 264, total
+    for name, direction, side in TEST_PINS:
+        w.writerow([name, "", direction, "test_reserve",
+                    f"pad_{side}", "bump", "no"])
+    for name, width, direction, group, lot, product in PRODUCT_ADDED:
+        w.writerow([name, "", direction, group, lot, product, "no"])
+    return buf.getvalue()
+
+
+def main():
+    pads = direct_pads()
+    powers = power_pads()
+    lists = side_lists(pads, powers)
+    outputs = {
+        "rtl/top/nce_die_chip_top.sv": gen_rtl(pads, powers),
+        "rtl/top/nce_die_pad_blackbox.v": gen_blackbox(),
+        "flow/nce_die_chip/config.json":
+            json.dumps(gen_config(lists), indent=2) + "\n",
+        "flow/nce_die_chip/pin_list.csv":
+            gen_pin_list(pads, powers, lists),
+        "docs/fab_ready/DIE_A_PAD_ALLOCATION.csv": gen_allocation_csv(),
+    }
+    for rel, content in outputs.items():
+        path = os.path.join(ROOT, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:
+            f.write(content)
+        print(f"wrote {rel}")
+    widths = {}
+    for side in SIDES:
+        w = 2 * 200.0
+        for inst in lists[side]:
+            w += 75.0 if "_pad_v" in inst and inst not in \
+                [p[2] for p in pads] else 80.0
+        widths[side] = w
+    print(f"signal/test pads {len(pads)} power pads {len(powers)} "
+          f"corners 4 total {len(pads) + len(powers) + 4}")
+    for side in SIDES:
+        print(f"{side}: {len(lists[side])} pads")
+
+
+if __name__ == "__main__":
+    main()

@@ -263,25 +263,36 @@ def gen_rtl(pads, powers):
     a("    wire unused_test = scan_en ^ jtag_tck ^ jtag_tms;")
     a("")
     rails = ", ".join(f".{r}({r.lower()})" for r in RING_RAILS)
+    a("    // Per-pad ESD tie nets: control pins tie to the pad's own")
+    a("    // TIE_HI_ESD/TIE_LO_ESD outputs, not core tie cells, so no")
+    a("    // tie net crosses the ring (run dieA_padring8: core tie")
+    a("    // routing in the edge channel caused the only KLayout DRC")
+    a("    // errors, 3x m2.2 at the north scan pads).")
+    for _, _, inst, _, _ in pads:
+        a(f"    wire {inst}_tie_hi, {inst}_tie_lo;")
+    a("")
     for core_net, port, inst, direction, side in pads:
         a(f"    // {side}: {core_net} ({direction})")
         a(f"    {GPIO_CELL} {inst} (")
         a(f"        .PAD({port}),")
+        hi, lo = f"{inst}_tie_hi", f"{inst}_tie_lo"
         if direction == "in":
-            a(f"        .IN({core_net}), .IN_H(), .OUT(tie_lo),")
-            a("        .OE_N(tie_hi), .INP_DIS(tie_lo), .DM(3'b001),")
+            a(f"        .IN({core_net}), .IN_H(), .OUT({lo}),")
+            a(f"        .OE_N({hi}), .INP_DIS({lo}),")
+            a(f"        .DM({{{lo}, {lo}, {hi}}}),")
         else:
             a(f"        .IN(), .IN_H(), .OUT({core_net}),")
-            a("        .OE_N(tie_lo), .INP_DIS(tie_hi), .DM(3'b110),")
-        a("        .HLD_H_N(tie_hi), .HLD_OVR(tie_lo),")
-        a("        .ENABLE_H(tie_hi), .ENABLE_INP_H(tie_hi),")
-        a("        .ENABLE_VDDA_H(tie_hi), .ENABLE_VSWITCH_H(tie_hi),")
-        a("        .ENABLE_VDDIO(tie_hi), .IB_MODE_SEL(tie_lo),")
-        a("        .VTRIP_SEL(tie_lo), .SLOW(tie_lo),")
-        a("        .ANALOG_EN(tie_lo), .ANALOG_SEL(tie_lo),")
-        a("        .ANALOG_POL(tie_lo),")
+            a(f"        .OE_N({lo}), .INP_DIS({hi}),")
+            a(f"        .DM({{{hi}, {hi}, {lo}}}),")
+        a(f"        .HLD_H_N({hi}), .HLD_OVR({lo}),")
+        a(f"        .ENABLE_H({hi}), .ENABLE_INP_H({hi}),")
+        a(f"        .ENABLE_VDDA_H({hi}), .ENABLE_VSWITCH_H({hi}),")
+        a(f"        .ENABLE_VDDIO({hi}), .IB_MODE_SEL({lo}),")
+        a(f"        .VTRIP_SEL({lo}), .SLOW({lo}),")
+        a(f"        .ANALOG_EN({lo}), .ANALOG_SEL({lo}),")
+        a(f"        .ANALOG_POL({lo}),")
         a("        .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),")
-        a("        .TIE_HI_ESD(), .TIE_LO_ESD(),")
+        a(f"        .TIE_HI_ESD({hi}), .TIE_LO_ESD({lo}),")
         a(f"        {rails}")
         a("    );")
     a("")
@@ -436,9 +447,9 @@ def gen_config(lists):
                "spacing + ~32 um inner channel. Knobs copied from the "
                "proven dieA_padband1 config; PAD_* values are "
                "design-supplied (the open PDK config provides no "
-               "Chip-flow defaults and no seal-ring script, so "
-               "KLayout.SealRing is expected to skip -- seal ring "
-               "ownership is a finishing decision, not claimed here). "
+               "Chip-flow defaults and no KLayout seal-ring script; "
+               "flow/nce_die_chip/sealring.py wraps the PDK Magic "
+               "seal-ring generator, outer edge on the die outline). "
                "NOT fab-ready. See docs/fab_ready/"
                "DIE_A_PAD_ALLOCATION.md."),
         "meta": {"version": 2, "flow": "Chip"},
@@ -459,7 +470,16 @@ def gen_config(lists):
         "GRT_ALLOW_CONGESTION": True,
         "GRT_ANTENNA_REPAIR_JUMPER_ONLY": True,
         "DRT_ANTENNA_REPAIR_ITERS": 8,
+        # Slew/cap repair margins: run dieA_padring8 left 13 slew
+        # + 1 cap violations at max_ss on one weak mux net with
+        # antenna diodes (slew 1.567 vs 1.495 limit). PnR repair
+        # margins only; signoff limits unchanged. Post-GPL margin
+        # stays at the proven 45/20 (60/40 killed repair_design
+        # in run dieA_padring9); the increase is post-GRT only.
         "DESIGN_REPAIR_MAX_SLEW_PCT": 45,
+        "DESIGN_REPAIR_MAX_CAP_PCT": 20,
+        "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 40,
+        "GRT_DESIGN_REPAIR_MAX_CAP_PCT": 40,
         "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
         "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
         "RSZ_CORNERS": [
@@ -532,6 +552,23 @@ def gen_config(lists):
         # (runs dieA_padring7/8). Capture off; the log is still
         # archived and DRC/LVS/XOR check the result.
         "MAGIC_CAPTURE_ERRORS": False,
+        # IO cells are PDK library cells: blackbox them for Magic
+        # DRC (maglef views) and abstract them for SPICE extraction.
+        # Without this, Magic DRC flattens IO internals (1,129,231
+        # library-internal errors, run dieA_padring8) and extraction
+        # fragments the abutment ring rails per side (LVS 59).
+        # KLayout DRC still checks the full merged GDS.
+        "MAGIC_DRC_MAGLEFS": [
+            "pdk_dir::libs.ref/sky130_fd_io/maglef/" + cell + ".mag"
+            for cell in [GPIO_CELL, CORNER_CELL]
+            + [cell for _, cell, _, _ in POWER]
+            + ["sky130_ef_io__com_bus_slice_20um",
+               "sky130_ef_io__com_bus_slice_10um",
+               "sky130_ef_io__com_bus_slice_5um",
+               "sky130_ef_io__com_bus_slice_1um"]
+        ],
+        "MAGIC_EXT_ABSTRACT_CELLS": ["sky130_ef_io__.*"],
+        "KLAYOUT_SEALRING_SCRIPT": "dir::sealring.py",
         "RUN_KLAYOUT_DRC": True,
         "RUN_LINTER": True,
         "RUN_LVS": True,

@@ -128,308 +128,352 @@ module nce_die_chip_top (
     assign jtag_tdo = test_mode ? jtag_tdi : 1'b0;
     wire unused_test = scan_en ^ jtag_tck ^ jtag_tms;
 
+    // Per-pad ESD tie nets: control pins tie to the pad's own
+    // TIE_HI_ESD/TIE_LO_ESD outputs, not core tie cells, so no
+    // tie net crosses the ring (run dieA_padring8: core tie
+    // routing in the edge channel caused the only KLayout DRC
+    // errors, 3x m2.2 at the north scan pads).
+    wire u_pad_clk_tie_hi, u_pad_clk_tie_lo;
+    wire u_pad_rst_n_tie_hi, u_pad_rst_n_tie_lo;
+    wire u_pad_role_host_tie_hi, u_pad_role_host_tie_lo;
+    wire u_pad_irq_tie_hi, u_pad_irq_tie_lo;
+    wire u_pad_cpu_stall_tie_hi, u_pad_cpu_stall_tie_lo;
+    wire u_pad_link_tx_tie_hi, u_pad_link_tx_tie_lo;
+    wire u_pad_link_rx_tie_hi, u_pad_link_rx_tie_lo;
+    wire u_pad_link_busy_tie_hi, u_pad_link_busy_tie_lo;
+    wire u_pad_link_timeout_tie_hi, u_pad_link_timeout_tie_lo;
+    wire u_pad_link_crc_error_tie_hi, u_pad_link_crc_error_tie_lo;
+    wire u_pad_link_dropped_tie_hi, u_pad_link_dropped_tie_lo;
+    wire u_pad_test_mode_tie_hi, u_pad_test_mode_tie_lo;
+    wire u_pad_scan_en_tie_hi, u_pad_scan_en_tie_lo;
+    wire u_pad_scan_in_tie_hi, u_pad_scan_in_tie_lo;
+    wire u_pad_scan_out_tie_hi, u_pad_scan_out_tie_lo;
+    wire u_pad_jtag_tck_tie_hi, u_pad_jtag_tck_tie_lo;
+    wire u_pad_jtag_tms_tie_hi, u_pad_jtag_tms_tie_lo;
+    wire u_pad_jtag_tdi_tie_hi, u_pad_jtag_tdi_tie_lo;
+    wire u_pad_jtag_tdo_tie_hi, u_pad_jtag_tdo_tie_lo;
+
     // south: clk_i (in)
     sky130_ef_io__gpiov2_pad u_pad_clk (
         .PAD(pad_clk),
-        .IN(clk_i), .IN_H(), .OUT(tie_lo),
-        .OE_N(tie_hi), .INP_DIS(tie_lo), .DM(3'b001),
-        .HLD_H_N(tie_hi), .HLD_OVR(tie_lo),
-        .ENABLE_H(tie_hi), .ENABLE_INP_H(tie_hi),
-        .ENABLE_VDDA_H(tie_hi), .ENABLE_VSWITCH_H(tie_hi),
-        .ENABLE_VDDIO(tie_hi), .IB_MODE_SEL(tie_lo),
-        .VTRIP_SEL(tie_lo), .SLOW(tie_lo),
-        .ANALOG_EN(tie_lo), .ANALOG_SEL(tie_lo),
-        .ANALOG_POL(tie_lo),
+        .IN(clk_i), .IN_H(), .OUT(u_pad_clk_tie_lo),
+        .OE_N(u_pad_clk_tie_hi), .INP_DIS(u_pad_clk_tie_lo),
+        .DM({u_pad_clk_tie_lo, u_pad_clk_tie_lo, u_pad_clk_tie_hi}),
+        .HLD_H_N(u_pad_clk_tie_hi), .HLD_OVR(u_pad_clk_tie_lo),
+        .ENABLE_H(u_pad_clk_tie_hi), .ENABLE_INP_H(u_pad_clk_tie_hi),
+        .ENABLE_VDDA_H(u_pad_clk_tie_hi), .ENABLE_VSWITCH_H(u_pad_clk_tie_hi),
+        .ENABLE_VDDIO(u_pad_clk_tie_hi), .IB_MODE_SEL(u_pad_clk_tie_lo),
+        .VTRIP_SEL(u_pad_clk_tie_lo), .SLOW(u_pad_clk_tie_lo),
+        .ANALOG_EN(u_pad_clk_tie_lo), .ANALOG_SEL(u_pad_clk_tie_lo),
+        .ANALOG_POL(u_pad_clk_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
-        .TIE_HI_ESD(), .TIE_LO_ESD(),
+        .TIE_HI_ESD(u_pad_clk_tie_hi), .TIE_LO_ESD(u_pad_clk_tie_lo),
         .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
     );
     // south: rst_ni (in)
     sky130_ef_io__gpiov2_pad u_pad_rst_n (
         .PAD(pad_rst_n),
-        .IN(rst_ni), .IN_H(), .OUT(tie_lo),
-        .OE_N(tie_hi), .INP_DIS(tie_lo), .DM(3'b001),
-        .HLD_H_N(tie_hi), .HLD_OVR(tie_lo),
-        .ENABLE_H(tie_hi), .ENABLE_INP_H(tie_hi),
-        .ENABLE_VDDA_H(tie_hi), .ENABLE_VSWITCH_H(tie_hi),
-        .ENABLE_VDDIO(tie_hi), .IB_MODE_SEL(tie_lo),
-        .VTRIP_SEL(tie_lo), .SLOW(tie_lo),
-        .ANALOG_EN(tie_lo), .ANALOG_SEL(tie_lo),
-        .ANALOG_POL(tie_lo),
+        .IN(rst_ni), .IN_H(), .OUT(u_pad_rst_n_tie_lo),
+        .OE_N(u_pad_rst_n_tie_hi), .INP_DIS(u_pad_rst_n_tie_lo),
+        .DM({u_pad_rst_n_tie_lo, u_pad_rst_n_tie_lo, u_pad_rst_n_tie_hi}),
+        .HLD_H_N(u_pad_rst_n_tie_hi), .HLD_OVR(u_pad_rst_n_tie_lo),
+        .ENABLE_H(u_pad_rst_n_tie_hi), .ENABLE_INP_H(u_pad_rst_n_tie_hi),
+        .ENABLE_VDDA_H(u_pad_rst_n_tie_hi), .ENABLE_VSWITCH_H(u_pad_rst_n_tie_hi),
+        .ENABLE_VDDIO(u_pad_rst_n_tie_hi), .IB_MODE_SEL(u_pad_rst_n_tie_lo),
+        .VTRIP_SEL(u_pad_rst_n_tie_lo), .SLOW(u_pad_rst_n_tie_lo),
+        .ANALOG_EN(u_pad_rst_n_tie_lo), .ANALOG_SEL(u_pad_rst_n_tie_lo),
+        .ANALOG_POL(u_pad_rst_n_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
-        .TIE_HI_ESD(), .TIE_LO_ESD(),
+        .TIE_HI_ESD(u_pad_rst_n_tie_hi), .TIE_LO_ESD(u_pad_rst_n_tie_lo),
         .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
     );
     // south: role_host_i (in)
     sky130_ef_io__gpiov2_pad u_pad_role_host (
         .PAD(pad_role_host),
-        .IN(role_host_i), .IN_H(), .OUT(tie_lo),
-        .OE_N(tie_hi), .INP_DIS(tie_lo), .DM(3'b001),
-        .HLD_H_N(tie_hi), .HLD_OVR(tie_lo),
-        .ENABLE_H(tie_hi), .ENABLE_INP_H(tie_hi),
-        .ENABLE_VDDA_H(tie_hi), .ENABLE_VSWITCH_H(tie_hi),
-        .ENABLE_VDDIO(tie_hi), .IB_MODE_SEL(tie_lo),
-        .VTRIP_SEL(tie_lo), .SLOW(tie_lo),
-        .ANALOG_EN(tie_lo), .ANALOG_SEL(tie_lo),
-        .ANALOG_POL(tie_lo),
+        .IN(role_host_i), .IN_H(), .OUT(u_pad_role_host_tie_lo),
+        .OE_N(u_pad_role_host_tie_hi), .INP_DIS(u_pad_role_host_tie_lo),
+        .DM({u_pad_role_host_tie_lo, u_pad_role_host_tie_lo, u_pad_role_host_tie_hi}),
+        .HLD_H_N(u_pad_role_host_tie_hi), .HLD_OVR(u_pad_role_host_tie_lo),
+        .ENABLE_H(u_pad_role_host_tie_hi), .ENABLE_INP_H(u_pad_role_host_tie_hi),
+        .ENABLE_VDDA_H(u_pad_role_host_tie_hi), .ENABLE_VSWITCH_H(u_pad_role_host_tie_hi),
+        .ENABLE_VDDIO(u_pad_role_host_tie_hi), .IB_MODE_SEL(u_pad_role_host_tie_lo),
+        .VTRIP_SEL(u_pad_role_host_tie_lo), .SLOW(u_pad_role_host_tie_lo),
+        .ANALOG_EN(u_pad_role_host_tie_lo), .ANALOG_SEL(u_pad_role_host_tie_lo),
+        .ANALOG_POL(u_pad_role_host_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
-        .TIE_HI_ESD(), .TIE_LO_ESD(),
+        .TIE_HI_ESD(u_pad_role_host_tie_hi), .TIE_LO_ESD(u_pad_role_host_tie_lo),
         .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
     );
     // south: irq_o (out)
     sky130_ef_io__gpiov2_pad u_pad_irq (
         .PAD(pad_irq),
         .IN(), .IN_H(), .OUT(irq_o),
-        .OE_N(tie_lo), .INP_DIS(tie_hi), .DM(3'b110),
-        .HLD_H_N(tie_hi), .HLD_OVR(tie_lo),
-        .ENABLE_H(tie_hi), .ENABLE_INP_H(tie_hi),
-        .ENABLE_VDDA_H(tie_hi), .ENABLE_VSWITCH_H(tie_hi),
-        .ENABLE_VDDIO(tie_hi), .IB_MODE_SEL(tie_lo),
-        .VTRIP_SEL(tie_lo), .SLOW(tie_lo),
-        .ANALOG_EN(tie_lo), .ANALOG_SEL(tie_lo),
-        .ANALOG_POL(tie_lo),
+        .OE_N(u_pad_irq_tie_lo), .INP_DIS(u_pad_irq_tie_hi),
+        .DM({u_pad_irq_tie_hi, u_pad_irq_tie_hi, u_pad_irq_tie_lo}),
+        .HLD_H_N(u_pad_irq_tie_hi), .HLD_OVR(u_pad_irq_tie_lo),
+        .ENABLE_H(u_pad_irq_tie_hi), .ENABLE_INP_H(u_pad_irq_tie_hi),
+        .ENABLE_VDDA_H(u_pad_irq_tie_hi), .ENABLE_VSWITCH_H(u_pad_irq_tie_hi),
+        .ENABLE_VDDIO(u_pad_irq_tie_hi), .IB_MODE_SEL(u_pad_irq_tie_lo),
+        .VTRIP_SEL(u_pad_irq_tie_lo), .SLOW(u_pad_irq_tie_lo),
+        .ANALOG_EN(u_pad_irq_tie_lo), .ANALOG_SEL(u_pad_irq_tie_lo),
+        .ANALOG_POL(u_pad_irq_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
-        .TIE_HI_ESD(), .TIE_LO_ESD(),
+        .TIE_HI_ESD(u_pad_irq_tie_hi), .TIE_LO_ESD(u_pad_irq_tie_lo),
         .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
     );
     // south: cpu_stall_o (out)
     sky130_ef_io__gpiov2_pad u_pad_cpu_stall (
         .PAD(pad_cpu_stall),
         .IN(), .IN_H(), .OUT(cpu_stall_o),
-        .OE_N(tie_lo), .INP_DIS(tie_hi), .DM(3'b110),
-        .HLD_H_N(tie_hi), .HLD_OVR(tie_lo),
-        .ENABLE_H(tie_hi), .ENABLE_INP_H(tie_hi),
-        .ENABLE_VDDA_H(tie_hi), .ENABLE_VSWITCH_H(tie_hi),
-        .ENABLE_VDDIO(tie_hi), .IB_MODE_SEL(tie_lo),
-        .VTRIP_SEL(tie_lo), .SLOW(tie_lo),
-        .ANALOG_EN(tie_lo), .ANALOG_SEL(tie_lo),
-        .ANALOG_POL(tie_lo),
+        .OE_N(u_pad_cpu_stall_tie_lo), .INP_DIS(u_pad_cpu_stall_tie_hi),
+        .DM({u_pad_cpu_stall_tie_hi, u_pad_cpu_stall_tie_hi, u_pad_cpu_stall_tie_lo}),
+        .HLD_H_N(u_pad_cpu_stall_tie_hi), .HLD_OVR(u_pad_cpu_stall_tie_lo),
+        .ENABLE_H(u_pad_cpu_stall_tie_hi), .ENABLE_INP_H(u_pad_cpu_stall_tie_hi),
+        .ENABLE_VDDA_H(u_pad_cpu_stall_tie_hi), .ENABLE_VSWITCH_H(u_pad_cpu_stall_tie_hi),
+        .ENABLE_VDDIO(u_pad_cpu_stall_tie_hi), .IB_MODE_SEL(u_pad_cpu_stall_tie_lo),
+        .VTRIP_SEL(u_pad_cpu_stall_tie_lo), .SLOW(u_pad_cpu_stall_tie_lo),
+        .ANALOG_EN(u_pad_cpu_stall_tie_lo), .ANALOG_SEL(u_pad_cpu_stall_tie_lo),
+        .ANALOG_POL(u_pad_cpu_stall_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
-        .TIE_HI_ESD(), .TIE_LO_ESD(),
+        .TIE_HI_ESD(u_pad_cpu_stall_tie_hi), .TIE_LO_ESD(u_pad_cpu_stall_tie_lo),
         .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
     );
     // east: link_tx_o (out)
     sky130_ef_io__gpiov2_pad u_pad_link_tx (
         .PAD(pad_link_tx),
         .IN(), .IN_H(), .OUT(link_tx_o),
-        .OE_N(tie_lo), .INP_DIS(tie_hi), .DM(3'b110),
-        .HLD_H_N(tie_hi), .HLD_OVR(tie_lo),
-        .ENABLE_H(tie_hi), .ENABLE_INP_H(tie_hi),
-        .ENABLE_VDDA_H(tie_hi), .ENABLE_VSWITCH_H(tie_hi),
-        .ENABLE_VDDIO(tie_hi), .IB_MODE_SEL(tie_lo),
-        .VTRIP_SEL(tie_lo), .SLOW(tie_lo),
-        .ANALOG_EN(tie_lo), .ANALOG_SEL(tie_lo),
-        .ANALOG_POL(tie_lo),
+        .OE_N(u_pad_link_tx_tie_lo), .INP_DIS(u_pad_link_tx_tie_hi),
+        .DM({u_pad_link_tx_tie_hi, u_pad_link_tx_tie_hi, u_pad_link_tx_tie_lo}),
+        .HLD_H_N(u_pad_link_tx_tie_hi), .HLD_OVR(u_pad_link_tx_tie_lo),
+        .ENABLE_H(u_pad_link_tx_tie_hi), .ENABLE_INP_H(u_pad_link_tx_tie_hi),
+        .ENABLE_VDDA_H(u_pad_link_tx_tie_hi), .ENABLE_VSWITCH_H(u_pad_link_tx_tie_hi),
+        .ENABLE_VDDIO(u_pad_link_tx_tie_hi), .IB_MODE_SEL(u_pad_link_tx_tie_lo),
+        .VTRIP_SEL(u_pad_link_tx_tie_lo), .SLOW(u_pad_link_tx_tie_lo),
+        .ANALOG_EN(u_pad_link_tx_tie_lo), .ANALOG_SEL(u_pad_link_tx_tie_lo),
+        .ANALOG_POL(u_pad_link_tx_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
-        .TIE_HI_ESD(), .TIE_LO_ESD(),
+        .TIE_HI_ESD(u_pad_link_tx_tie_hi), .TIE_LO_ESD(u_pad_link_tx_tie_lo),
         .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
     );
     // east: link_rx_i (in)
     sky130_ef_io__gpiov2_pad u_pad_link_rx (
         .PAD(pad_link_rx),
-        .IN(link_rx_i), .IN_H(), .OUT(tie_lo),
-        .OE_N(tie_hi), .INP_DIS(tie_lo), .DM(3'b001),
-        .HLD_H_N(tie_hi), .HLD_OVR(tie_lo),
-        .ENABLE_H(tie_hi), .ENABLE_INP_H(tie_hi),
-        .ENABLE_VDDA_H(tie_hi), .ENABLE_VSWITCH_H(tie_hi),
-        .ENABLE_VDDIO(tie_hi), .IB_MODE_SEL(tie_lo),
-        .VTRIP_SEL(tie_lo), .SLOW(tie_lo),
-        .ANALOG_EN(tie_lo), .ANALOG_SEL(tie_lo),
-        .ANALOG_POL(tie_lo),
+        .IN(link_rx_i), .IN_H(), .OUT(u_pad_link_rx_tie_lo),
+        .OE_N(u_pad_link_rx_tie_hi), .INP_DIS(u_pad_link_rx_tie_lo),
+        .DM({u_pad_link_rx_tie_lo, u_pad_link_rx_tie_lo, u_pad_link_rx_tie_hi}),
+        .HLD_H_N(u_pad_link_rx_tie_hi), .HLD_OVR(u_pad_link_rx_tie_lo),
+        .ENABLE_H(u_pad_link_rx_tie_hi), .ENABLE_INP_H(u_pad_link_rx_tie_hi),
+        .ENABLE_VDDA_H(u_pad_link_rx_tie_hi), .ENABLE_VSWITCH_H(u_pad_link_rx_tie_hi),
+        .ENABLE_VDDIO(u_pad_link_rx_tie_hi), .IB_MODE_SEL(u_pad_link_rx_tie_lo),
+        .VTRIP_SEL(u_pad_link_rx_tie_lo), .SLOW(u_pad_link_rx_tie_lo),
+        .ANALOG_EN(u_pad_link_rx_tie_lo), .ANALOG_SEL(u_pad_link_rx_tie_lo),
+        .ANALOG_POL(u_pad_link_rx_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
-        .TIE_HI_ESD(), .TIE_LO_ESD(),
+        .TIE_HI_ESD(u_pad_link_rx_tie_hi), .TIE_LO_ESD(u_pad_link_rx_tie_lo),
         .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
     );
     // east: link_busy_o (out)
     sky130_ef_io__gpiov2_pad u_pad_link_busy (
         .PAD(pad_link_busy),
         .IN(), .IN_H(), .OUT(link_busy_o),
-        .OE_N(tie_lo), .INP_DIS(tie_hi), .DM(3'b110),
-        .HLD_H_N(tie_hi), .HLD_OVR(tie_lo),
-        .ENABLE_H(tie_hi), .ENABLE_INP_H(tie_hi),
-        .ENABLE_VDDA_H(tie_hi), .ENABLE_VSWITCH_H(tie_hi),
-        .ENABLE_VDDIO(tie_hi), .IB_MODE_SEL(tie_lo),
-        .VTRIP_SEL(tie_lo), .SLOW(tie_lo),
-        .ANALOG_EN(tie_lo), .ANALOG_SEL(tie_lo),
-        .ANALOG_POL(tie_lo),
+        .OE_N(u_pad_link_busy_tie_lo), .INP_DIS(u_pad_link_busy_tie_hi),
+        .DM({u_pad_link_busy_tie_hi, u_pad_link_busy_tie_hi, u_pad_link_busy_tie_lo}),
+        .HLD_H_N(u_pad_link_busy_tie_hi), .HLD_OVR(u_pad_link_busy_tie_lo),
+        .ENABLE_H(u_pad_link_busy_tie_hi), .ENABLE_INP_H(u_pad_link_busy_tie_hi),
+        .ENABLE_VDDA_H(u_pad_link_busy_tie_hi), .ENABLE_VSWITCH_H(u_pad_link_busy_tie_hi),
+        .ENABLE_VDDIO(u_pad_link_busy_tie_hi), .IB_MODE_SEL(u_pad_link_busy_tie_lo),
+        .VTRIP_SEL(u_pad_link_busy_tie_lo), .SLOW(u_pad_link_busy_tie_lo),
+        .ANALOG_EN(u_pad_link_busy_tie_lo), .ANALOG_SEL(u_pad_link_busy_tie_lo),
+        .ANALOG_POL(u_pad_link_busy_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
-        .TIE_HI_ESD(), .TIE_LO_ESD(),
+        .TIE_HI_ESD(u_pad_link_busy_tie_hi), .TIE_LO_ESD(u_pad_link_busy_tie_lo),
         .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
     );
     // east: link_timeout_o (out)
     sky130_ef_io__gpiov2_pad u_pad_link_timeout (
         .PAD(pad_link_timeout),
         .IN(), .IN_H(), .OUT(link_timeout_o),
-        .OE_N(tie_lo), .INP_DIS(tie_hi), .DM(3'b110),
-        .HLD_H_N(tie_hi), .HLD_OVR(tie_lo),
-        .ENABLE_H(tie_hi), .ENABLE_INP_H(tie_hi),
-        .ENABLE_VDDA_H(tie_hi), .ENABLE_VSWITCH_H(tie_hi),
-        .ENABLE_VDDIO(tie_hi), .IB_MODE_SEL(tie_lo),
-        .VTRIP_SEL(tie_lo), .SLOW(tie_lo),
-        .ANALOG_EN(tie_lo), .ANALOG_SEL(tie_lo),
-        .ANALOG_POL(tie_lo),
+        .OE_N(u_pad_link_timeout_tie_lo), .INP_DIS(u_pad_link_timeout_tie_hi),
+        .DM({u_pad_link_timeout_tie_hi, u_pad_link_timeout_tie_hi, u_pad_link_timeout_tie_lo}),
+        .HLD_H_N(u_pad_link_timeout_tie_hi), .HLD_OVR(u_pad_link_timeout_tie_lo),
+        .ENABLE_H(u_pad_link_timeout_tie_hi), .ENABLE_INP_H(u_pad_link_timeout_tie_hi),
+        .ENABLE_VDDA_H(u_pad_link_timeout_tie_hi), .ENABLE_VSWITCH_H(u_pad_link_timeout_tie_hi),
+        .ENABLE_VDDIO(u_pad_link_timeout_tie_hi), .IB_MODE_SEL(u_pad_link_timeout_tie_lo),
+        .VTRIP_SEL(u_pad_link_timeout_tie_lo), .SLOW(u_pad_link_timeout_tie_lo),
+        .ANALOG_EN(u_pad_link_timeout_tie_lo), .ANALOG_SEL(u_pad_link_timeout_tie_lo),
+        .ANALOG_POL(u_pad_link_timeout_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
-        .TIE_HI_ESD(), .TIE_LO_ESD(),
+        .TIE_HI_ESD(u_pad_link_timeout_tie_hi), .TIE_LO_ESD(u_pad_link_timeout_tie_lo),
         .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
     );
     // east: link_crc_error_o (out)
     sky130_ef_io__gpiov2_pad u_pad_link_crc_error (
         .PAD(pad_link_crc_error),
         .IN(), .IN_H(), .OUT(link_crc_error_o),
-        .OE_N(tie_lo), .INP_DIS(tie_hi), .DM(3'b110),
-        .HLD_H_N(tie_hi), .HLD_OVR(tie_lo),
-        .ENABLE_H(tie_hi), .ENABLE_INP_H(tie_hi),
-        .ENABLE_VDDA_H(tie_hi), .ENABLE_VSWITCH_H(tie_hi),
-        .ENABLE_VDDIO(tie_hi), .IB_MODE_SEL(tie_lo),
-        .VTRIP_SEL(tie_lo), .SLOW(tie_lo),
-        .ANALOG_EN(tie_lo), .ANALOG_SEL(tie_lo),
-        .ANALOG_POL(tie_lo),
+        .OE_N(u_pad_link_crc_error_tie_lo), .INP_DIS(u_pad_link_crc_error_tie_hi),
+        .DM({u_pad_link_crc_error_tie_hi, u_pad_link_crc_error_tie_hi, u_pad_link_crc_error_tie_lo}),
+        .HLD_H_N(u_pad_link_crc_error_tie_hi), .HLD_OVR(u_pad_link_crc_error_tie_lo),
+        .ENABLE_H(u_pad_link_crc_error_tie_hi), .ENABLE_INP_H(u_pad_link_crc_error_tie_hi),
+        .ENABLE_VDDA_H(u_pad_link_crc_error_tie_hi), .ENABLE_VSWITCH_H(u_pad_link_crc_error_tie_hi),
+        .ENABLE_VDDIO(u_pad_link_crc_error_tie_hi), .IB_MODE_SEL(u_pad_link_crc_error_tie_lo),
+        .VTRIP_SEL(u_pad_link_crc_error_tie_lo), .SLOW(u_pad_link_crc_error_tie_lo),
+        .ANALOG_EN(u_pad_link_crc_error_tie_lo), .ANALOG_SEL(u_pad_link_crc_error_tie_lo),
+        .ANALOG_POL(u_pad_link_crc_error_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
-        .TIE_HI_ESD(), .TIE_LO_ESD(),
+        .TIE_HI_ESD(u_pad_link_crc_error_tie_hi), .TIE_LO_ESD(u_pad_link_crc_error_tie_lo),
         .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
     );
     // east: link_dropped_o (out)
     sky130_ef_io__gpiov2_pad u_pad_link_dropped (
         .PAD(pad_link_dropped),
         .IN(), .IN_H(), .OUT(link_dropped_o),
-        .OE_N(tie_lo), .INP_DIS(tie_hi), .DM(3'b110),
-        .HLD_H_N(tie_hi), .HLD_OVR(tie_lo),
-        .ENABLE_H(tie_hi), .ENABLE_INP_H(tie_hi),
-        .ENABLE_VDDA_H(tie_hi), .ENABLE_VSWITCH_H(tie_hi),
-        .ENABLE_VDDIO(tie_hi), .IB_MODE_SEL(tie_lo),
-        .VTRIP_SEL(tie_lo), .SLOW(tie_lo),
-        .ANALOG_EN(tie_lo), .ANALOG_SEL(tie_lo),
-        .ANALOG_POL(tie_lo),
+        .OE_N(u_pad_link_dropped_tie_lo), .INP_DIS(u_pad_link_dropped_tie_hi),
+        .DM({u_pad_link_dropped_tie_hi, u_pad_link_dropped_tie_hi, u_pad_link_dropped_tie_lo}),
+        .HLD_H_N(u_pad_link_dropped_tie_hi), .HLD_OVR(u_pad_link_dropped_tie_lo),
+        .ENABLE_H(u_pad_link_dropped_tie_hi), .ENABLE_INP_H(u_pad_link_dropped_tie_hi),
+        .ENABLE_VDDA_H(u_pad_link_dropped_tie_hi), .ENABLE_VSWITCH_H(u_pad_link_dropped_tie_hi),
+        .ENABLE_VDDIO(u_pad_link_dropped_tie_hi), .IB_MODE_SEL(u_pad_link_dropped_tie_lo),
+        .VTRIP_SEL(u_pad_link_dropped_tie_lo), .SLOW(u_pad_link_dropped_tie_lo),
+        .ANALOG_EN(u_pad_link_dropped_tie_lo), .ANALOG_SEL(u_pad_link_dropped_tie_lo),
+        .ANALOG_POL(u_pad_link_dropped_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
-        .TIE_HI_ESD(), .TIE_LO_ESD(),
+        .TIE_HI_ESD(u_pad_link_dropped_tie_hi), .TIE_LO_ESD(u_pad_link_dropped_tie_lo),
         .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
     );
     // north: test_mode (in)
     sky130_ef_io__gpiov2_pad u_pad_test_mode (
         .PAD(pad_test_mode),
-        .IN(test_mode), .IN_H(), .OUT(tie_lo),
-        .OE_N(tie_hi), .INP_DIS(tie_lo), .DM(3'b001),
-        .HLD_H_N(tie_hi), .HLD_OVR(tie_lo),
-        .ENABLE_H(tie_hi), .ENABLE_INP_H(tie_hi),
-        .ENABLE_VDDA_H(tie_hi), .ENABLE_VSWITCH_H(tie_hi),
-        .ENABLE_VDDIO(tie_hi), .IB_MODE_SEL(tie_lo),
-        .VTRIP_SEL(tie_lo), .SLOW(tie_lo),
-        .ANALOG_EN(tie_lo), .ANALOG_SEL(tie_lo),
-        .ANALOG_POL(tie_lo),
+        .IN(test_mode), .IN_H(), .OUT(u_pad_test_mode_tie_lo),
+        .OE_N(u_pad_test_mode_tie_hi), .INP_DIS(u_pad_test_mode_tie_lo),
+        .DM({u_pad_test_mode_tie_lo, u_pad_test_mode_tie_lo, u_pad_test_mode_tie_hi}),
+        .HLD_H_N(u_pad_test_mode_tie_hi), .HLD_OVR(u_pad_test_mode_tie_lo),
+        .ENABLE_H(u_pad_test_mode_tie_hi), .ENABLE_INP_H(u_pad_test_mode_tie_hi),
+        .ENABLE_VDDA_H(u_pad_test_mode_tie_hi), .ENABLE_VSWITCH_H(u_pad_test_mode_tie_hi),
+        .ENABLE_VDDIO(u_pad_test_mode_tie_hi), .IB_MODE_SEL(u_pad_test_mode_tie_lo),
+        .VTRIP_SEL(u_pad_test_mode_tie_lo), .SLOW(u_pad_test_mode_tie_lo),
+        .ANALOG_EN(u_pad_test_mode_tie_lo), .ANALOG_SEL(u_pad_test_mode_tie_lo),
+        .ANALOG_POL(u_pad_test_mode_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
-        .TIE_HI_ESD(), .TIE_LO_ESD(),
+        .TIE_HI_ESD(u_pad_test_mode_tie_hi), .TIE_LO_ESD(u_pad_test_mode_tie_lo),
         .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
     );
     // north: scan_en (in)
     sky130_ef_io__gpiov2_pad u_pad_scan_en (
         .PAD(pad_scan_en),
-        .IN(scan_en), .IN_H(), .OUT(tie_lo),
-        .OE_N(tie_hi), .INP_DIS(tie_lo), .DM(3'b001),
-        .HLD_H_N(tie_hi), .HLD_OVR(tie_lo),
-        .ENABLE_H(tie_hi), .ENABLE_INP_H(tie_hi),
-        .ENABLE_VDDA_H(tie_hi), .ENABLE_VSWITCH_H(tie_hi),
-        .ENABLE_VDDIO(tie_hi), .IB_MODE_SEL(tie_lo),
-        .VTRIP_SEL(tie_lo), .SLOW(tie_lo),
-        .ANALOG_EN(tie_lo), .ANALOG_SEL(tie_lo),
-        .ANALOG_POL(tie_lo),
+        .IN(scan_en), .IN_H(), .OUT(u_pad_scan_en_tie_lo),
+        .OE_N(u_pad_scan_en_tie_hi), .INP_DIS(u_pad_scan_en_tie_lo),
+        .DM({u_pad_scan_en_tie_lo, u_pad_scan_en_tie_lo, u_pad_scan_en_tie_hi}),
+        .HLD_H_N(u_pad_scan_en_tie_hi), .HLD_OVR(u_pad_scan_en_tie_lo),
+        .ENABLE_H(u_pad_scan_en_tie_hi), .ENABLE_INP_H(u_pad_scan_en_tie_hi),
+        .ENABLE_VDDA_H(u_pad_scan_en_tie_hi), .ENABLE_VSWITCH_H(u_pad_scan_en_tie_hi),
+        .ENABLE_VDDIO(u_pad_scan_en_tie_hi), .IB_MODE_SEL(u_pad_scan_en_tie_lo),
+        .VTRIP_SEL(u_pad_scan_en_tie_lo), .SLOW(u_pad_scan_en_tie_lo),
+        .ANALOG_EN(u_pad_scan_en_tie_lo), .ANALOG_SEL(u_pad_scan_en_tie_lo),
+        .ANALOG_POL(u_pad_scan_en_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
-        .TIE_HI_ESD(), .TIE_LO_ESD(),
+        .TIE_HI_ESD(u_pad_scan_en_tie_hi), .TIE_LO_ESD(u_pad_scan_en_tie_lo),
         .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
     );
     // north: scan_in (in)
     sky130_ef_io__gpiov2_pad u_pad_scan_in (
         .PAD(pad_scan_in),
-        .IN(scan_in), .IN_H(), .OUT(tie_lo),
-        .OE_N(tie_hi), .INP_DIS(tie_lo), .DM(3'b001),
-        .HLD_H_N(tie_hi), .HLD_OVR(tie_lo),
-        .ENABLE_H(tie_hi), .ENABLE_INP_H(tie_hi),
-        .ENABLE_VDDA_H(tie_hi), .ENABLE_VSWITCH_H(tie_hi),
-        .ENABLE_VDDIO(tie_hi), .IB_MODE_SEL(tie_lo),
-        .VTRIP_SEL(tie_lo), .SLOW(tie_lo),
-        .ANALOG_EN(tie_lo), .ANALOG_SEL(tie_lo),
-        .ANALOG_POL(tie_lo),
+        .IN(scan_in), .IN_H(), .OUT(u_pad_scan_in_tie_lo),
+        .OE_N(u_pad_scan_in_tie_hi), .INP_DIS(u_pad_scan_in_tie_lo),
+        .DM({u_pad_scan_in_tie_lo, u_pad_scan_in_tie_lo, u_pad_scan_in_tie_hi}),
+        .HLD_H_N(u_pad_scan_in_tie_hi), .HLD_OVR(u_pad_scan_in_tie_lo),
+        .ENABLE_H(u_pad_scan_in_tie_hi), .ENABLE_INP_H(u_pad_scan_in_tie_hi),
+        .ENABLE_VDDA_H(u_pad_scan_in_tie_hi), .ENABLE_VSWITCH_H(u_pad_scan_in_tie_hi),
+        .ENABLE_VDDIO(u_pad_scan_in_tie_hi), .IB_MODE_SEL(u_pad_scan_in_tie_lo),
+        .VTRIP_SEL(u_pad_scan_in_tie_lo), .SLOW(u_pad_scan_in_tie_lo),
+        .ANALOG_EN(u_pad_scan_in_tie_lo), .ANALOG_SEL(u_pad_scan_in_tie_lo),
+        .ANALOG_POL(u_pad_scan_in_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
-        .TIE_HI_ESD(), .TIE_LO_ESD(),
+        .TIE_HI_ESD(u_pad_scan_in_tie_hi), .TIE_LO_ESD(u_pad_scan_in_tie_lo),
         .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
     );
     // north: scan_out (out)
     sky130_ef_io__gpiov2_pad u_pad_scan_out (
         .PAD(pad_scan_out),
         .IN(), .IN_H(), .OUT(scan_out),
-        .OE_N(tie_lo), .INP_DIS(tie_hi), .DM(3'b110),
-        .HLD_H_N(tie_hi), .HLD_OVR(tie_lo),
-        .ENABLE_H(tie_hi), .ENABLE_INP_H(tie_hi),
-        .ENABLE_VDDA_H(tie_hi), .ENABLE_VSWITCH_H(tie_hi),
-        .ENABLE_VDDIO(tie_hi), .IB_MODE_SEL(tie_lo),
-        .VTRIP_SEL(tie_lo), .SLOW(tie_lo),
-        .ANALOG_EN(tie_lo), .ANALOG_SEL(tie_lo),
-        .ANALOG_POL(tie_lo),
+        .OE_N(u_pad_scan_out_tie_lo), .INP_DIS(u_pad_scan_out_tie_hi),
+        .DM({u_pad_scan_out_tie_hi, u_pad_scan_out_tie_hi, u_pad_scan_out_tie_lo}),
+        .HLD_H_N(u_pad_scan_out_tie_hi), .HLD_OVR(u_pad_scan_out_tie_lo),
+        .ENABLE_H(u_pad_scan_out_tie_hi), .ENABLE_INP_H(u_pad_scan_out_tie_hi),
+        .ENABLE_VDDA_H(u_pad_scan_out_tie_hi), .ENABLE_VSWITCH_H(u_pad_scan_out_tie_hi),
+        .ENABLE_VDDIO(u_pad_scan_out_tie_hi), .IB_MODE_SEL(u_pad_scan_out_tie_lo),
+        .VTRIP_SEL(u_pad_scan_out_tie_lo), .SLOW(u_pad_scan_out_tie_lo),
+        .ANALOG_EN(u_pad_scan_out_tie_lo), .ANALOG_SEL(u_pad_scan_out_tie_lo),
+        .ANALOG_POL(u_pad_scan_out_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
-        .TIE_HI_ESD(), .TIE_LO_ESD(),
+        .TIE_HI_ESD(u_pad_scan_out_tie_hi), .TIE_LO_ESD(u_pad_scan_out_tie_lo),
         .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
     );
     // west: jtag_tck (in)
     sky130_ef_io__gpiov2_pad u_pad_jtag_tck (
         .PAD(pad_jtag_tck),
-        .IN(jtag_tck), .IN_H(), .OUT(tie_lo),
-        .OE_N(tie_hi), .INP_DIS(tie_lo), .DM(3'b001),
-        .HLD_H_N(tie_hi), .HLD_OVR(tie_lo),
-        .ENABLE_H(tie_hi), .ENABLE_INP_H(tie_hi),
-        .ENABLE_VDDA_H(tie_hi), .ENABLE_VSWITCH_H(tie_hi),
-        .ENABLE_VDDIO(tie_hi), .IB_MODE_SEL(tie_lo),
-        .VTRIP_SEL(tie_lo), .SLOW(tie_lo),
-        .ANALOG_EN(tie_lo), .ANALOG_SEL(tie_lo),
-        .ANALOG_POL(tie_lo),
+        .IN(jtag_tck), .IN_H(), .OUT(u_pad_jtag_tck_tie_lo),
+        .OE_N(u_pad_jtag_tck_tie_hi), .INP_DIS(u_pad_jtag_tck_tie_lo),
+        .DM({u_pad_jtag_tck_tie_lo, u_pad_jtag_tck_tie_lo, u_pad_jtag_tck_tie_hi}),
+        .HLD_H_N(u_pad_jtag_tck_tie_hi), .HLD_OVR(u_pad_jtag_tck_tie_lo),
+        .ENABLE_H(u_pad_jtag_tck_tie_hi), .ENABLE_INP_H(u_pad_jtag_tck_tie_hi),
+        .ENABLE_VDDA_H(u_pad_jtag_tck_tie_hi), .ENABLE_VSWITCH_H(u_pad_jtag_tck_tie_hi),
+        .ENABLE_VDDIO(u_pad_jtag_tck_tie_hi), .IB_MODE_SEL(u_pad_jtag_tck_tie_lo),
+        .VTRIP_SEL(u_pad_jtag_tck_tie_lo), .SLOW(u_pad_jtag_tck_tie_lo),
+        .ANALOG_EN(u_pad_jtag_tck_tie_lo), .ANALOG_SEL(u_pad_jtag_tck_tie_lo),
+        .ANALOG_POL(u_pad_jtag_tck_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
-        .TIE_HI_ESD(), .TIE_LO_ESD(),
+        .TIE_HI_ESD(u_pad_jtag_tck_tie_hi), .TIE_LO_ESD(u_pad_jtag_tck_tie_lo),
         .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
     );
     // west: jtag_tms (in)
     sky130_ef_io__gpiov2_pad u_pad_jtag_tms (
         .PAD(pad_jtag_tms),
-        .IN(jtag_tms), .IN_H(), .OUT(tie_lo),
-        .OE_N(tie_hi), .INP_DIS(tie_lo), .DM(3'b001),
-        .HLD_H_N(tie_hi), .HLD_OVR(tie_lo),
-        .ENABLE_H(tie_hi), .ENABLE_INP_H(tie_hi),
-        .ENABLE_VDDA_H(tie_hi), .ENABLE_VSWITCH_H(tie_hi),
-        .ENABLE_VDDIO(tie_hi), .IB_MODE_SEL(tie_lo),
-        .VTRIP_SEL(tie_lo), .SLOW(tie_lo),
-        .ANALOG_EN(tie_lo), .ANALOG_SEL(tie_lo),
-        .ANALOG_POL(tie_lo),
+        .IN(jtag_tms), .IN_H(), .OUT(u_pad_jtag_tms_tie_lo),
+        .OE_N(u_pad_jtag_tms_tie_hi), .INP_DIS(u_pad_jtag_tms_tie_lo),
+        .DM({u_pad_jtag_tms_tie_lo, u_pad_jtag_tms_tie_lo, u_pad_jtag_tms_tie_hi}),
+        .HLD_H_N(u_pad_jtag_tms_tie_hi), .HLD_OVR(u_pad_jtag_tms_tie_lo),
+        .ENABLE_H(u_pad_jtag_tms_tie_hi), .ENABLE_INP_H(u_pad_jtag_tms_tie_hi),
+        .ENABLE_VDDA_H(u_pad_jtag_tms_tie_hi), .ENABLE_VSWITCH_H(u_pad_jtag_tms_tie_hi),
+        .ENABLE_VDDIO(u_pad_jtag_tms_tie_hi), .IB_MODE_SEL(u_pad_jtag_tms_tie_lo),
+        .VTRIP_SEL(u_pad_jtag_tms_tie_lo), .SLOW(u_pad_jtag_tms_tie_lo),
+        .ANALOG_EN(u_pad_jtag_tms_tie_lo), .ANALOG_SEL(u_pad_jtag_tms_tie_lo),
+        .ANALOG_POL(u_pad_jtag_tms_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
-        .TIE_HI_ESD(), .TIE_LO_ESD(),
+        .TIE_HI_ESD(u_pad_jtag_tms_tie_hi), .TIE_LO_ESD(u_pad_jtag_tms_tie_lo),
         .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
     );
     // west: jtag_tdi (in)
     sky130_ef_io__gpiov2_pad u_pad_jtag_tdi (
         .PAD(pad_jtag_tdi),
-        .IN(jtag_tdi), .IN_H(), .OUT(tie_lo),
-        .OE_N(tie_hi), .INP_DIS(tie_lo), .DM(3'b001),
-        .HLD_H_N(tie_hi), .HLD_OVR(tie_lo),
-        .ENABLE_H(tie_hi), .ENABLE_INP_H(tie_hi),
-        .ENABLE_VDDA_H(tie_hi), .ENABLE_VSWITCH_H(tie_hi),
-        .ENABLE_VDDIO(tie_hi), .IB_MODE_SEL(tie_lo),
-        .VTRIP_SEL(tie_lo), .SLOW(tie_lo),
-        .ANALOG_EN(tie_lo), .ANALOG_SEL(tie_lo),
-        .ANALOG_POL(tie_lo),
+        .IN(jtag_tdi), .IN_H(), .OUT(u_pad_jtag_tdi_tie_lo),
+        .OE_N(u_pad_jtag_tdi_tie_hi), .INP_DIS(u_pad_jtag_tdi_tie_lo),
+        .DM({u_pad_jtag_tdi_tie_lo, u_pad_jtag_tdi_tie_lo, u_pad_jtag_tdi_tie_hi}),
+        .HLD_H_N(u_pad_jtag_tdi_tie_hi), .HLD_OVR(u_pad_jtag_tdi_tie_lo),
+        .ENABLE_H(u_pad_jtag_tdi_tie_hi), .ENABLE_INP_H(u_pad_jtag_tdi_tie_hi),
+        .ENABLE_VDDA_H(u_pad_jtag_tdi_tie_hi), .ENABLE_VSWITCH_H(u_pad_jtag_tdi_tie_hi),
+        .ENABLE_VDDIO(u_pad_jtag_tdi_tie_hi), .IB_MODE_SEL(u_pad_jtag_tdi_tie_lo),
+        .VTRIP_SEL(u_pad_jtag_tdi_tie_lo), .SLOW(u_pad_jtag_tdi_tie_lo),
+        .ANALOG_EN(u_pad_jtag_tdi_tie_lo), .ANALOG_SEL(u_pad_jtag_tdi_tie_lo),
+        .ANALOG_POL(u_pad_jtag_tdi_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
-        .TIE_HI_ESD(), .TIE_LO_ESD(),
+        .TIE_HI_ESD(u_pad_jtag_tdi_tie_hi), .TIE_LO_ESD(u_pad_jtag_tdi_tie_lo),
         .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
     );
     // west: jtag_tdo (out)
     sky130_ef_io__gpiov2_pad u_pad_jtag_tdo (
         .PAD(pad_jtag_tdo),
         .IN(), .IN_H(), .OUT(jtag_tdo),
-        .OE_N(tie_lo), .INP_DIS(tie_hi), .DM(3'b110),
-        .HLD_H_N(tie_hi), .HLD_OVR(tie_lo),
-        .ENABLE_H(tie_hi), .ENABLE_INP_H(tie_hi),
-        .ENABLE_VDDA_H(tie_hi), .ENABLE_VSWITCH_H(tie_hi),
-        .ENABLE_VDDIO(tie_hi), .IB_MODE_SEL(tie_lo),
-        .VTRIP_SEL(tie_lo), .SLOW(tie_lo),
-        .ANALOG_EN(tie_lo), .ANALOG_SEL(tie_lo),
-        .ANALOG_POL(tie_lo),
+        .OE_N(u_pad_jtag_tdo_tie_lo), .INP_DIS(u_pad_jtag_tdo_tie_hi),
+        .DM({u_pad_jtag_tdo_tie_hi, u_pad_jtag_tdo_tie_hi, u_pad_jtag_tdo_tie_lo}),
+        .HLD_H_N(u_pad_jtag_tdo_tie_hi), .HLD_OVR(u_pad_jtag_tdo_tie_lo),
+        .ENABLE_H(u_pad_jtag_tdo_tie_hi), .ENABLE_INP_H(u_pad_jtag_tdo_tie_hi),
+        .ENABLE_VDDA_H(u_pad_jtag_tdo_tie_hi), .ENABLE_VSWITCH_H(u_pad_jtag_tdo_tie_hi),
+        .ENABLE_VDDIO(u_pad_jtag_tdo_tie_hi), .IB_MODE_SEL(u_pad_jtag_tdo_tie_lo),
+        .VTRIP_SEL(u_pad_jtag_tdo_tie_lo), .SLOW(u_pad_jtag_tdo_tie_lo),
+        .ANALOG_EN(u_pad_jtag_tdo_tie_lo), .ANALOG_SEL(u_pad_jtag_tdo_tie_lo),
+        .ANALOG_POL(u_pad_jtag_tdo_tie_lo),
         .PAD_A_NOESD_H(), .PAD_A_ESD_0_H(), .PAD_A_ESD_1_H(),
-        .TIE_HI_ESD(), .TIE_LO_ESD(),
+        .TIE_HI_ESD(u_pad_jtag_tdo_tie_hi), .TIE_LO_ESD(u_pad_jtag_tdo_tie_lo),
         .AMUXBUS_A(amuxbus_a), .AMUXBUS_B(amuxbus_b), .VDDA(vdda), .VSSA(vssa), .VSWITCH(vswitch), .VDDIO_Q(vddio_q), .VCCHIB(vcchib), .VDDIO(vddio), .VCCD(vccd), .VSSIO(vssio), .VSSD(vssd), .VSSIO_Q(vssio_q)
     );
 

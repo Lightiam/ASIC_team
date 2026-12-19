@@ -31,6 +31,7 @@ exactly once, plus added test/PHY/power rows).
 | Link status | 4 | pad | bump |
 | **Logical total** | **264** | **11 pads** | **112 bumps + 2 internal** |
 | Test reserve (added) | 8 | pad | bump |
+| Bridge endpoint serial (added) | 2 | pad (south) | bump |
 | PHY lanes 2×200G/dir + refclk + control (added) | 18 | reserved, no pad | bump |
 | Optical I/O (added) | 0 | — | 0 bumps; east-edge keep-out, fibre interface is on the photonic bridge, not this die |
 | Power/ground (added) | lot 28 / product 64 | clamped pads | bumps |
@@ -41,9 +42,11 @@ Decisions recorded in this table:
 - **Host AXI never leaves the die in parallel, in either
   realisation.** 152 pins serialise behind the bridge endpoint.
   The bridge digital core exists in simulation against a mock
-  slave; endpoint integration into the die top and its electrical
-  PHY are NOT STARTED, so the lot wrapper ties the AXI group to
-  idle values and the ring run proves the ring, not host access.
+  slave; endpoint is integrated in the lot wrapper
+  (`lr_bridge_endpoint`: UART-style 8N1 idle-high at clk_i/16 on
+  bridge_rx/bridge_tx south pads, framed MMIO core to the die AXI
+  slave, live in host role only). Electrical signalling beyond
+  the CMOS pad cell is not claimed.
 - **DMA is the product/lot split.** In the lot it is tied off
   (ready/response low, per the pin-list contract) and DMA function
   is not claimed. In the product all 101 pins are bumps to a
@@ -73,17 +76,18 @@ Decisions recorded in this table:
   to 16/16 core, 8/8 IO, 8/8 aux/PHY because PHY power is
   unknown; they are a floor, re-derived when PHY power is known.
 
-## 2. Lot ring composition (51 cells)
+## 2. Lot ring composition (53 cells)
 
 | Class | Count | Cell (open-PDK baseline) | Size |
 |---|---:|---|---|
 | Signal pads | 11 | `sky130_ef_io__gpiov2_pad` | 80 × 197.965 µm |
+| Bridge endpoint pads | 2 | same | 80 × 197.965 µm |
 | Test reserve pads | 8 | same | 80 × 197.965 µm |
 | VCCD / VSSD (1.8 V core) | 8 + 8 | `vccd/vssd_lvc_clamped_pad` | 75 × 197.965 µm |
 | VDDIO / VSSIO (3.3 V IO) | 4 + 4 | `vddio/vssio_hvc_clamped_pad` | 75 × 197.965 µm |
 | VDDA / VSSA (aux) | 2 + 2 | `vdda/vssa_hvc_clamped_pad` | 75 µm wide |
 | Corners | 4 | `sky130_ef_io__corner_pad` | 200 × 204 µm |
-| **Ring total** | **51** | | |
+| **Ring total** | **53** | | |
 
 Clamped power-pad variants only: the clamp in the pad is the ESD
 rail-to-rail path; unclamped variants must not be substituted.
@@ -95,8 +99,8 @@ the lot; whether the aux domain stays a separate rail in the
 product is a PHY-supply decision, still open.
 
 Side assignment (ring order in `flow/nce_die_chip/pin_list.csv`):
-south 11 pads (clock/reset/role/irq/cpu_stall + 6 power, carrier
-edge), east 14 (link lane + status + 8 power, companion/optical
+south 13 pads (clock/reset/role/irq/cpu_stall/bridge_rx/
+bridge_tx + 6 power, carrier edge), east 14 (link lane + status + 8 power, companion/optical
 edge), north 12 (test reserve + 8 power), west 10 (debug reserve
 + 6 power). Power pads are interleaved along each side.
 
@@ -127,8 +131,8 @@ lanes and the optical path, not parallel AXI/DMA pads.
 
 ## 4. Product bump array, same table
 
-Product bumps from §1: 112 logical + 8 test + 18 PHY + 64 power
-= **202 bumps**. Usable field with 150 µm edge keep-out per side:
+Product bumps from §1: 112 logical + 8 test + 2 bridge + 18 PHY
++ 64 power = **204 bumps**. Usable field with 150 µm edge keep-out per side:
 ≈2113 µm square.
 
 | Bump pitch | Grid in field | Bumps | Fits 202? |
@@ -146,8 +150,8 @@ moved off-die, which §1 rejects on current evidence. At
 (15×200 + keep-outs) or a different DMA decision. This is a
 substrate-technology gate, recorded now so packaging selection
 is made against it, not discovered after it. Fallback 4×100G
-adds 8 lane bumps (210 total) and does not change the pitch
-conclusion. Padding AXI out as bumps as well (354 total) would
+adds 8 lane bumps (212 total) and does not change the pitch
+conclusion. Padding AXI out as bumps as well (356 total) would
 need ≤≈117 µm pitch and is rejected for the same reason as the
 wirebond pad-out.
 
@@ -158,8 +162,8 @@ for a test vehicle, not a qualified product bump library.
 
 ## 5. What this allocation does not prove
 
-- Bridge-endpoint integration or electrical signalling (lot host
-  access), DMA function in the lot, DFT, PHY/SerDes selection or
+- Electrical signalling beyond the CMOS pad cell (levels, rate
+  tolerance, cable/carrier interface), DMA function in the lot, DFT, PHY/SerDes selection or
   lane electricals, photonic pad map or optical measurement,
   packaging/substrate, ball map, ESD/latch-up signoff (no
   clamp-count or current-path check exists in the open flow),

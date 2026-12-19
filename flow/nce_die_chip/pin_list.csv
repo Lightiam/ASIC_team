@@ -18,6 +18,8 @@ pad_jtag_tck,u_pad_jtag_tck,sky130_ef_io__gpiov2_pad,jtag_tck,in,west,0
 pad_jtag_tms,u_pad_jtag_tms,sky130_ef_io__gpiov2_pad,jtag_tms,in,west,2
 pad_jtag_tdi,u_pad_jtag_tdi,sky130_ef_io__gpiov2_pad,jtag_tdi,in,west,4
 pad_jtag_tdo,u_pad_jtag_tdo,sky130_ef_io__gpiov2_pad,jtag_tdo,out,west,6
+pad_bridge_rx,u_pad_bridge_rx,sky130_ef_io__gpiov2_pad,bridge_rx,in,south,10
+pad_bridge_tx,u_pad_bridge_tx,sky130_ef_io__gpiov2_pad,bridge_tx,out,south,12
 pad_vccd_south_0,u_pad_vccd_south_0,sky130_ef_io__vccd_lvc_clamped_pad,vccd,power,south,1
 pad_vccd_south_1,u_pad_vccd_south_1,sky130_ef_io__vccd_lvc_clamped_pad,vccd,power,south,3
 pad_vccd_east_0,u_pad_vccd_east_0,sky130_ef_io__vccd_lvc_clamped_pad,vccd,power,east,1
@@ -38,7 +40,7 @@ pad_vddio_south_0,u_pad_vddio_south_0,sky130_ef_io__vddio_hvc_clamped_pad,vddio,
 pad_vddio_east_0,u_pad_vddio_east_0,sky130_ef_io__vddio_hvc_clamped_pad,vddio,power,east,9
 pad_vddio_north_0,u_pad_vddio_north_0,sky130_ef_io__vddio_hvc_clamped_pad,vddio,power,north,8
 pad_vddio_west_0,u_pad_vddio_west_0,sky130_ef_io__vddio_hvc_clamped_pad,vddio,power,west,8
-pad_vssio_south_0,u_pad_vssio_south_0,sky130_ef_io__vssio_hvc_clamped_pad,vssio,power,south,10
+pad_vssio_south_0,u_pad_vssio_south_0,sky130_ef_io__vssio_hvc_clamped_pad,vssio,power,south,11
 pad_vssio_east_0,u_pad_vssio_east_0,sky130_ef_io__vssio_hvc_clamped_pad,vssio,power,east,11
 pad_vssio_north_0,u_pad_vssio_north_0,sky130_ef_io__vssio_hvc_clamped_pad,vssio,power,north,9
 pad_vssio_west_0,u_pad_vssio_west_0,sky130_ef_io__vssio_hvc_clamped_pad,vssio,power,west,9

@@ -146,3 +146,51 @@ ring on the kept 2.413 x 2.424 mm outline (sky130A, LibreLane
   endpoint (AXI tied idle in lot wrapper), DFT/CDC, equivalence
   not proven, PHY/SerDes, photonic measurement, packaging quote,
   ball map/substrate, ESD signoff.
+
+## dieA_padring15 (2026-12-18): bridge endpoint, PDN straps, m2.2
+
+53-cell ring (south 13 with bridge_rx/bridge_tx pads, east 14,
+north 12, west 10) on the kept outline. Dual/full photonic
+product NOT fab-ready.
+
+- Bridge endpoint integrated in the lot wrapper: UART-style
+  8N1 serial endpoint (rtl/host_if/lr_bridge_endpoint.v,
+  CLKS_PER_BIT 16 at 25 MHz) drives the die-top AXI master in
+  host role; AXI no longer tied idle. Sim PASS
+  tb_lr_bridge_endpoint 463 checks 0 errors, tb_nce_die_top_x2
+  81 checks 0 errors (Mac, oss-cad-suite). Electrical/pad
+  contract for the serial pads is not proven.
+- m2.2 root cause corrected: the notched stub head is
+  ENABLE_H (pin centre 35.59 um), not DM[0]. Met2 obstruction
+  strip widened to 3 um with per-pin gaps at every GPIO stub
+  pin (466 segments). KLayout DRC total 1, the single error
+  m2.2 at south bridge_rx (1797.84, 24.21). Was 6
+  (dieA_padring14), 9 in the first padring15 attempt with a
+  1 um strip. Detailed-route DRC 0, antenna 0, XOR 0,
+  density 0, slew/fanout violations 0 all corners.
+- PDN straps placed: met3 straps (2 per net per side) from
+  the VCCD/VSSD ring rails in filler gaps to the first core
+  PDN grid strap, block-via via3/via4 stacks at both
+  landings (dbSBox cut shapes are dropped by streamout;
+  block vias stream out as cut geometry, verified in GDS).
+  Wrapper models VCCD/VSSD as single common core nets.
+  NOT proven: Magic extraction still keeps the four ring
+  segments separate from the core nets (LVS netlists do not
+  match, 8 unmatched segment nets VCCD/VSSD per side), and
+  the in-flow IR/PSM check fails connectivity on VCCD
+  (deferred violations, documented in pad_cfg.tcl). Power
+  pads are not yet proven connected to the core.
+- Magic illegal overlap 51 (IO maglef abstraction, not
+  waived). Magic DRC not run to completion this run
+  (skipped on resume; dieA_padring14 count 8,683 stands).
+  RC extraction completed this run; in-flow STA still ws inf
+  (blackbox pad clock), no timing claim. GDS final/gds
+  sha256
+  29bceb4e2a75871c9fe36f5040d883043c0af667652c830cc8e8bad7d0162e1d;
+  KLayout GDS sha256
+  2dc5ab1daa0ea75c7aa675f16c915dc1c2396692e60190a92dd35a589ee9d3e3.
+- Still open: 1 x m2.2 (south bridge_rx), PDN extraction/LVS
+  join, Magic abstraction DRC/illegal overlap, DFT/CDC,
+  equivalence not proven, PHY/SerDes, photonic measurement,
+  packaging quote, ball map/substrate, ESD signoff, bridge
+  electrical contract.

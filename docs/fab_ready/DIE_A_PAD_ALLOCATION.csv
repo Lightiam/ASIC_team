@@ -271,6 +271,8 @@ jtag_tck,,in,test_reserve,pad_west,bump,no
 jtag_tms,,in,test_reserve,pad_west,bump,no
 jtag_tdi,,in,test_reserve,pad_west,bump,no
 jtag_tdo,,out,test_reserve,pad_west,bump,no
+bridge_rx,,in,bridge_endpoint,pad_south,bump,no
+bridge_tx,,out,bridge_endpoint,pad_south,bump,no
 phy_tx_p[1:0],,out,phy_lane,reserved_no_pad,bump,no
 phy_tx_n[1:0],,out,phy_lane,reserved_no_pad,bump,no
 phy_rx_p[1:0],,in,phy_lane,reserved_no_pad,bump,no

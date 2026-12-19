@@ -6,7 +6,7 @@ Source of truth: the frozen logical pin list of nce_die_top
 gets exactly one disposition in each of two physical realisations that
 share one allocation table:
 
-  lot     -- serial-bridge wirebond ring, 51 ring cells on the kept
+  lot     -- serial-bridge wirebond ring, 53 ring cells on the kept
              2413 x 2424 um die outline, 250 um/side band.
   product -- bump array on the product substrate, same dispositions,
              DMA and PHY lanes as bumps, host AXI serialised.
@@ -18,7 +18,7 @@ Outputs (repo-relative):
   docs/fab_ready/DIE_A_PAD_ALLOCATION.csv  all 264 logical pins + added
 
 This is a design artefact for gate G-02. It does not make the dual-die
-product fab-ready: bridge-endpoint integration, DFT, PHY/SerDes,
+product fab-ready: DFT, PHY/SerDes,
 photonics, packaging and the product bump library are not proven.
 See docs/fab_ready/DIE_A_PAD_ALLOCATION.md.
 """
@@ -98,6 +98,15 @@ TEST_PINS = [
     ("jtag_tdo", "out", "west"),
 ]
 
+# Added pins, not in the 264: serial bridge endpoint (host access).
+# South/carrier edge, CMOS levels, UART-style 8N1 idle-high at
+# clk_i/16 (see rtl/host_if/lr_bridge_endpoint.v). Electrical
+# standard beyond the pad cell itself is not claimed.
+BRIDGE_PINS = [
+    ("bridge_rx", "in", "south"),
+    ("bridge_tx", "out", "south"),
+]
+
 # Power/ground pads, clamped variants only (ESD clamp in the pad).
 # (rail key, cell, pad port name, sides with one pad each)
 # Totals: VCCD 8, VSSD 8, VDDIO 4, VSSIO 4, VDDA 2, VSSA 2 = 28.
@@ -160,7 +169,7 @@ def direct_pads():
                 base = "rst_n"
             out.append((name, f"pad_{base}", f"u_pad_{base}",
                         direction, PAD_SIDE[name]))
-    for name, direction, side in TEST_PINS:
+    for name, direction, side in TEST_PINS + BRIDGE_PINS:
         out.append((name, f"pad_{name}", f"u_pad_{name}", direction, side))
     return out
 
@@ -212,13 +221,15 @@ def gen_rtl(pads, powers):
     a("// + 4 corner pads, on the kept 2413 x 2424 um die outline with a")
     a("// 250 um/side band (core 1913 x 1924 um). Of the 264 logical")
     a("// pins, 11 leave the die as pads; host AXI (152) is serialised")
-    a("// behind the bridge endpoint and DMA (101) is tied off unused in")
-    a("// the lot -- both dispositions are in the allocation table")
+    a("// behind the bridge endpoint (bridge_rx/bridge_tx pads, south,")
+    a("// UART-style 8N1 idle-high at clk_i/16, framed MMIO core in")
+    a("// rtl/host_if/lr_pad_bridge.v) and DMA (101) is tied off unused")
+    a("// in the lot -- both dispositions are in the allocation table")
     a("// (docs/fab_ready/DIE_A_PAD_ALLOCATION.md), shared with the")
-    a("// product bump map. Bridge-endpoint integration and DFT are")
-    a("// not started: serialised-group inputs are tied low here and")
-    a("// test pads are loopback reserve only, so this wrapper proves")
-    a("// the ring, not a functional product chip. NOT fab-ready.")
+    a("// product bump map. DFT is not started: test pads are loopback")
+    a("// reserve only. Host access is live only in host role")
+    a("// (role_host_i=1); in target role the endpoint is disabled and")
+    a("// the die is reached across the die-to-die link. NOT fab-ready.")
     a("// " + "-" * 75)
     a("")
     a("`timescale 1ns/1ps")
@@ -237,15 +248,20 @@ def gen_rtl(pads, powers):
     a("    // (run dieA_padring10: extraction had 4 segments per")
     a("    // rail vs 1 common schematic net, LVS net diff 35).")
     a("    // Modelling one common net per rail was the LVS root")
-    a("    // cause. vccd/vssd segment names carry _ring_ so they")
-    a("    // cannot merge case-insensitively with the core")
-    a("    // VCCD/VSSD PDN nets in SPICE: core PDN is not yet")
-    a("    // strapped to the pad ring (open blocker, see")
-    a("    // docs/fab_ready/DIE_A_PAD_ALLOCATION.md).")
+    a("    // cause, so auxiliary rails stay per-side. VCCD/VSSD")
+    a("    // are the exception alongside VSSIO: they are modelled")
+    a("    // as the single core PDN nets of the same name, and the")
+    a("    // met3 straps in pad_cfg.tcl join each side segment")
+    a("    // to the first PDN grid strap inside the core edge,")
+    a("    // joining the four segments through the core grid. If")
+    a("    // strap does not land, LVS net diff returns -- that is")
+    a("    // the check that the strap is real, not a waiver.")
     for side in SIDES:
         for rail in RING_RAILS:
-            if rail != "VSSIO":
+            if rail not in ("VSSIO", "VCCD", "VSSD"):
                 a(f"    wire {rail.lower()}_ring_{side};")
+    a("    wire VCCD;  // core PDN net, strapped to ring segments")
+    a("    wire VSSD;  // core PDN net, strapped to ring segments")
     a("    // VSSIO is the exception: its inner-edge bar")
     a("    // (offset 173.75-197.965 um) segments meet at the")
     a("    // four inner corners after row alignment, and")
@@ -261,22 +277,63 @@ def gen_rtl(pads, powers):
     for name, _, _, _, _ in pads:
         a(f"    wire {name};")
     a("")
-    a("    // Serialised / tied-off groups: outputs kept observable")
-    a("    // through the test signature below so synthesis does not")
-    a("    // prune the cones; inputs tied to their idle values")
-    a("    // (AXI valids low, DMA ready/response low).")
-    a("    wire [31:0] sig_awaddr = 32'b0;")
-    a("    wire        axi_awready, axi_wready, axi_bvalid;")
+    a("    // Host AXI (152) behind the bridge endpoint: framed MMIO")
+    a("    // over bridge_rx/bridge_tx. Bridge AXI master outputs are")
+    a("    // registered on the rising edge and held until handshake,")
+    a("    // so payload is stable by the falling edge -- the die-top")
+    a("    // boundary-register contract is met by construction.")
+    a("    wire [31:0] axi_awaddr, axi_wdata, axi_araddr;")
+    a("    wire        axi_awvalid, axi_awready, axi_wvalid, axi_wready;")
+    a("    wire [3:0]  axi_wstrb;")
     a("    wire [1:0]  axi_bresp, axi_rresp;")
-    a("    wire        axi_arready, axi_rvalid;")
+    a("    wire        axi_bvalid, axi_bready;")
+    a("    wire        axi_arvalid, axi_arready, axi_rvalid, axi_rready;")
     a("    wire [31:0] axi_rdata;")
+    a("    wire        bridge_busy;")
+    a("    wire [15:0] bridge_cnt_ok, bridge_cnt_crc, bridge_cnt_axi;")
+    a("    wire [15:0] bridge_cnt_timeout, bridge_cnt_framing;")
+    a("    wire [15:0] bridge_cnt_overrun;")
+    a("    lr_bridge_endpoint #(.CLKS_PER_BIT(16)) u_bridge (")
+    a("        .clk_i(clk_i), .rst_ni(rst_ni),")
+    a("        .enable_i(role_host_i),")
+    a("        .bridge_rx_i(bridge_rx), .bridge_tx_o(bridge_tx),")
+    a("        .m_axi_awaddr_o(axi_awaddr),")
+    a("        .m_axi_awvalid_o(axi_awvalid),")
+    a("        .m_axi_awready_i(axi_awready),")
+    a("        .m_axi_wdata_o(axi_wdata),")
+    a("        .m_axi_wstrb_o(axi_wstrb),")
+    a("        .m_axi_wvalid_o(axi_wvalid),")
+    a("        .m_axi_wready_i(axi_wready),")
+    a("        .m_axi_bresp_i(axi_bresp),")
+    a("        .m_axi_bvalid_i(axi_bvalid),")
+    a("        .m_axi_bready_o(axi_bready),")
+    a("        .m_axi_araddr_o(axi_araddr),")
+    a("        .m_axi_arvalid_o(axi_arvalid),")
+    a("        .m_axi_arready_i(axi_arready),")
+    a("        .m_axi_rdata_i(axi_rdata),")
+    a("        .m_axi_rresp_i(axi_rresp),")
+    a("        .m_axi_rvalid_i(axi_rvalid),")
+    a("        .m_axi_rready_o(axi_rready),")
+    a("        .cnt_frames_ok_o(bridge_cnt_ok),")
+    a("        .cnt_crc_err_o(bridge_cnt_crc),")
+    a("        .cnt_axi_err_o(bridge_cnt_axi),")
+    a("        .cnt_timeout_o(bridge_cnt_timeout),")
+    a("        .cnt_framing_err_o(bridge_cnt_framing),")
+    a("        .cnt_overrun_o(bridge_cnt_overrun),")
+    a("        .busy_o(bridge_busy)")
+    a("    );")
+    a("")
+    a("    // DMA tied off unused in the lot; outputs kept observable")
+    a("    // through the test signature so synthesis does not prune")
+    a("    // the cones. Bridge counters join the signature too.")
     a("    wire        dma_req_valid, dma_req_write;")
     a("    wire [31:0] dma_req_addr, dma_req_wdata;")
     a("    wire        test_signature =")
-    a("        axi_awready ^ axi_wready ^ axi_bvalid ^ axi_arready ^")
-    a("        axi_rvalid ^ dma_req_valid ^ dma_req_write ^")
-    a("        (^axi_bresp) ^ (^axi_rresp) ^ (^axi_rdata) ^")
-    a("        (^dma_req_addr) ^ (^dma_req_wdata);")
+    a("        dma_req_valid ^ dma_req_write ^ bridge_busy ^")
+    a("        (^dma_req_addr) ^ (^dma_req_wdata) ^")
+    a("        (^bridge_cnt_ok) ^ (^bridge_cnt_crc) ^")
+    a("        (^bridge_cnt_axi) ^ (^bridge_cnt_timeout) ^")
+    a("        (^bridge_cnt_framing) ^ (^bridge_cnt_overrun);")
     a("    // Test loopback only (DFT not started). tck/tms/scan_en")
     a("    // enter asymmetrically so LVS pin matching cannot")
     a("    // permute them (run dieA_padring10 swapped tck/tms).")
@@ -288,6 +345,7 @@ def gen_rtl(pads, powers):
     def rails_for(side):
         return ", ".join(
             f".{r}(vssio_ring)" if r == "VSSIO"
+            else f".{r}({r})" if r in ("VCCD", "VSSD")
             else f".{r}({r.lower()}_ring_{side})"
             for r in RING_RAILS)
     a("    // Per-pad ESD tie nets: control pins tie to the pad's own")
@@ -339,16 +397,18 @@ def gen_rtl(pads, powers):
     a("    nce_die_top u_die (")
     conns = [
         ".clk_i(clk_i)", ".rst_ni(rst_ni)", ".role_host_i(role_host_i)",
-        ".s_axi_awaddr_i(sig_awaddr)", ".s_axi_awprot_i(3'b0)",
-        ".s_axi_awvalid_i(tie_lo)", ".s_axi_awready_o(axi_awready)",
-        ".s_axi_wdata_i(32'b0)", ".s_axi_wstrb_i(4'b0)",
-        ".s_axi_wvalid_i(tie_lo)", ".s_axi_wready_o(axi_wready)",
+        ".s_axi_awaddr_i(axi_awaddr)", ".s_axi_awprot_i(3'b0)",
+        ".s_axi_awvalid_i(axi_awvalid)",
+        ".s_axi_awready_o(axi_awready)",
+        ".s_axi_wdata_i(axi_wdata)", ".s_axi_wstrb_i(axi_wstrb)",
+        ".s_axi_wvalid_i(axi_wvalid)", ".s_axi_wready_o(axi_wready)",
         ".s_axi_bresp_o(axi_bresp)", ".s_axi_bvalid_o(axi_bvalid)",
-        ".s_axi_bready_i(tie_lo)",
-        ".s_axi_araddr_i(32'b0)", ".s_axi_arprot_i(3'b0)",
-        ".s_axi_arvalid_i(tie_lo)", ".s_axi_arready_o(axi_arready)",
+        ".s_axi_bready_i(axi_bready)",
+        ".s_axi_araddr_i(axi_araddr)", ".s_axi_arprot_i(3'b0)",
+        ".s_axi_arvalid_i(axi_arvalid)",
+        ".s_axi_arready_o(axi_arready)",
         ".s_axi_rdata_o(axi_rdata)", ".s_axi_rresp_o(axi_rresp)",
-        ".s_axi_rvalid_o(axi_rvalid)", ".s_axi_rready_i(tie_lo)",
+        ".s_axi_rvalid_o(axi_rvalid)", ".s_axi_rready_i(axi_rready)",
         ".irq_o(irq_o)", ".cpu_stall_o(cpu_stall_o)",
         ".mem_req_valid_o(dma_req_valid)",
         ".mem_req_write_o(dma_req_write)",
@@ -453,6 +513,8 @@ VERILOG_FILES = [
     "dir::../../rtl/bus/nce_axi_csr_backend.sv",
     "dir::../../rtl/host_if/lr_host_if_integrated.v",
     "dir::../../rtl/host_if/lr_axi_backend_router.v",
+    "dir::../../rtl/host_if/lr_pad_bridge.v",
+    "dir::../../rtl/host_if/lr_bridge_endpoint.v",
     "dir::../../rtl/top/nce_axi_host_if_top.sv",
     "dir::../../rtl/link/nce_tfln_serializer.sv",
     "dir::../../rtl/link/nce_tfln_deserializer.sv",
@@ -472,7 +534,12 @@ VERILOG_FILES = [
 # recompute origins from a placement DEF before trusting
 # the obstructions below.
 GPIO_ORIGINS = {
-    "south": [316, 657, 998, 1339, 1680],
+    # South recomputed for 13 pads (bridge_rx/tx added): placer
+    # spacing 68 um, first origin 293 um (floor of 293.5), then
+    # width+68 steps over the interleaved signal/power order.
+    # Verify against the padring-stage DEF on the next run and
+    # correct here if the placer rounds differently.
+    "south": [293, 584, 875, 1166, 1457, 1748, 2039],
     "north": [301, 618, 935, 1252],
     "west": [336, 709, 1082, 1455],
     "east": [288, 561, 834, 1107, 1380, 1653],
@@ -483,39 +550,60 @@ GPIO_PIN_CENTRES = [
     49.985, 62.56, 63.355, 66.965, 68.6, 76.6, 77.74,
     78.745, 78.805, 79.405, 79.815,
 ]
+# ENABLE_H centre: the only stub excluded from strip gaps
+# (see met2_edge_obstructions history).
+GPIO_ENABLE_H_CENTRE = 35.59
 
 
 def met2_edge_obstructions():
-    """Met2 strip over the pad stub-tip/head zone, with a
-    0.7 um gap at every GPIO stub pin for vertical access.
+    """Met2 strip over the pad stub-tip zone, with a 0.7 um
+    gap at every stub pin except ENABLE_H.
 
     History: no obstruction -> 11x m2.2 (dieA_padring10,
-    horizontal tie wire notching the DM[0] head, which is
-    wider than the LEF pin rect); band below the tips with
-    a 1 um gap -> 22x m2.2 (dieA_padring11, wire ran in the
-    gap and notched the stub sides); band covering the
-    whole stub zone, with or without DM[0]-only gaps ->
-    detailed routing plateaued at ~850-1200 violations
-    (dieA_padring12/13, stopped), because the other stub
-    pins lost met2 access. The strip keeps horizontal met2
-    at least 0.24 um from stub tips while every pin keeps
-    a vertical access slot; met1/met3 are unobstructed.
-    South strip y23.9-24.9 (tips 24.0, DM[0] head
-    24.545-24.825), north y2398.9-2400.1, west x19.9-20.9,
-    east x2392.1-2393.1.
+    horizontal tie wire notching a stub head, which is wider
+    in GDS than the LEF pin rect); band below the tips ->
+    22x m2.2 (dieA_padring11); band covering the whole stub
+    zone -> detailed routing plateaued at ~850-1200
+    violations (dieA_padring12/13, stopped), because stub
+    pins lost met2 access; 1 um tip strip with a 0.7 um gap
+    at every stub pin -> 6x m2.2 (dieA_padring14), all at
+    ENABLE_H (centre 35.59): the router jogged through the
+    gap and notched the ENABLE_H head (edge pair at
+    origin+35.72). DM[0]-only gaps were tried next
+    (dieA_padring15): detailed routing plateaued at ~190
+    violations, all met2 obstruction shorts against the
+    per-pad tie nets, which route along the edge channel
+    to reach the stub pins and need the per-pin gaps as
+    access points. So gaps return at every stub pin.
+    ENABLE_H gap history (dieA_padring15): no ENABLE_H gap
+    anywhere -> DRT plateau 6 unique obstruction shorts
+    (north scan_in/out, west jtag x4); north/west gaps ->
+    plateau 1 (south cpu_stall); east alone blocked with
+    the widened strip -> plateau 6 (all east ENABLE_H).
+    Every side needs the ENABLE_H gap for DRT; the widened
+    strip is what must keep horizontal met2 out of the
+    edge channel and prevent the m2.2 head notches.
+    South strip y22.4-25.4 (tips 24.0, DM[0] head ends
+    24.545), north y2397.4-2400.4, west x18.4-21.4,
+    east x2390.6-2393.6. Met1/met3 are unobstructed.
     """
     obs = []
+    # Strip widened to 3 um (dieA_padring15: 1 um strip,
+    # DRT clean but KLayout m2.2 x9, tie wires running
+    # along the edge channel notching stub heads east x6
+    # and south x3; the wider strip forces horizontal
+    # met2 out of the channel, per-pin gaps keep access).
     strips = {
-        "south": ("x", 23.9, 24.9, 2413),
-        "north": ("x", 2398.9, 2400.1, 2413),
-        "west": ("y", 19.9, 20.9, 2424),
-        "east": ("y", 2392.1, 2393.1, 2424),
+        "south": ("x", 22.4, 25.4, 2413),
+        "north": ("x", 2397.4, 2400.4, 2413),
+        "west": ("y", 18.4, 21.4, 2424),
+        "east": ("y", 2390.6, 2393.6, 2424),
     }
     for side, (axis, lo, hi, extent) in strips.items():
         gaps = sorted(
-            origin + c
+            origin + centre
             for origin in GPIO_ORIGINS[side]
-            for c in GPIO_PIN_CENTRES)
+            for centre in GPIO_PIN_CENTRES)
         pos = 0
         for centre in gaps:
             g1, g2 = round(centre - 0.35, 3), round(centre + 0.35, 3)
@@ -583,6 +671,18 @@ def gen_config(lists):
         ],
         "VDD_NETS": ["VCCD"],
         "GND_NETS": ["VSSD"],
+        # No PDN core ring. Without any strap the VCCD/VSSD
+        # power pads were dead w.r.t. the core (runs to
+        # dieA_padring14). PDN_CORE_RING + CONNECT_TO_PADS was
+        # tried first (run dieA_padring15): pdngen drew the
+        # ring but no pad straps, and check_power_grid reported
+        # every rail shape unconnected, also with met3 straps
+        # landing on the ring. The pad_cfg.tcl met3 straps
+        # instead land directly on the first PDN grid strap
+        # inside each core edge, joining the four per-side
+        # ring segments through the core grid. Wrapper models
+        # VCCD/VSSD as the single core nets, so LVS verifies
+        # the join.
         "PAD_SOUTH": lists["south"],
         "PAD_EAST": lists["east"],
         "PAD_NORTH": lists["north"],
@@ -625,6 +725,7 @@ def gen_config(lists):
         # and horizontal met2 stays in the 6 um channel
         # inside the seal.
         "ROUTING_OBSTRUCTIONS": met2_edge_obstructions(),
+        "DRT_SAVE_DRC_REPORT_ITERS": 8,
         # Identical same-side power pads are permutable in
         # LVS; signal pins are not (see netgen_setup.tcl).
         "NETGEN_SETUP": "dir::netgen_setup.tcl",
@@ -763,6 +864,9 @@ def gen_allocation_csv():
     assert total == 264, total
     for name, direction, side in TEST_PINS:
         w.writerow([name, "", direction, "test_reserve",
+                    f"pad_{side}", "bump", "no"])
+    for name, direction, side in BRIDGE_PINS:
+        w.writerow([name, "", direction, "bridge_endpoint",
                     f"pad_{side}", "bump", "no"])
     for name, width, direction, group, lot, product in PRODUCT_ADDED:
         w.writerow([name, "", direction, group, lot, product, "no"])

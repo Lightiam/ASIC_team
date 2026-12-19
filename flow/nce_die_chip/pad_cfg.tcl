@@ -16,6 +16,10 @@
 # extend rails to the row ends, so no corner continuity is
 # claimed; the wrapper models rails per side to match.
 #
+# Second change, marked PDN straps below: met3 straps joining
+# each side's VCCD/VSSD ring rail to the PDN grid, since
+# -connect_to_pads drew no pad straps (run dieA_padring15).
+#
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
@@ -262,7 +266,125 @@ foreach box {
         odb::dbSBox_create $swire $layer $x1 $y1 $x2 $y2 PADRING
     }
 }
+
 puts "VSSIO straps added"
+
+# Core PDN straps: met3 straps from each side's VCCD/VSSD ring
+# rail segment to the first PDN grid strap inside the core
+# edge (south: VCCD met5 strap centre y=266.89 um, VSSD
+# y=270.19 um, mirrored on the other sides). Without these the
+# power pads are dead w.r.t. the core. PDN_CORE_RING with
+# -connect_to_pads was tried first (run dieA_padring15): it
+# drew the ring but no pad straps, and check_power_grid
+# reported every rail shape unconnected, with and without
+# straps landing on the ring. Met3 is the crossing layer: filler cells carry
+# only met4/met5 rail pins, so a met3 strap in a filler gap
+# crosses every ring rail without touching it, and via-stack
+# landings (met3/met4/met5, 8x3 um, long axis along the rail)
+# connect only at the target rail and at the grid strap.
+# check_power_grid still reports the pad segments and much
+# of the grid unconnected (run dieA_padring15, ~19700
+# violations per net, deferred by the flow): its LEF view
+# segments the ring rail at GPIO pin shapes and does not
+# join the strap/bar geometry into the grid component.
+# Continuous met4/met5 rail bars were also tried and did
+# not change the verdict, so they were removed. The join
+# proof is Magic extraction + LVS against the common-net
+# wrapper model, not PSM. Two
+# straps per net per side, in filler-gap centres clear of pad
+# edges. Positions are placer-deterministic for the frozen
+# allocation; recompute if the allocation changes.
+proc make_strap_via {name bottom cut top cut_size cut_spacing rows cols enclosure} {
+    set block [ord::get_db_block]
+    set tech [ord::get_db_tech]
+    set via [odb::dbVia_create $block $name]
+    set params [odb::dbViaParams]
+    $params setBottomLayer [$tech findLayer $bottom]
+    $params setCutLayer [$tech findLayer $cut]
+    $params setTopLayer [$tech findLayer $top]
+    $params setXCutSize $cut_size
+    $params setYCutSize $cut_size
+    $params setXCutSpacing $cut_spacing
+    $params setYCutSpacing $cut_spacing
+    $params setNumCutRows $rows
+    $params setNumCutCols $cols
+    $params setXBottomEnclosure $enclosure
+    $params setYBottomEnclosure $enclosure
+    $params setXTopEnclosure $enclosure
+    $params setYTopEnclosure $enclosure
+    $via setViaParams $params
+    return $via
+}
+set ::strap_via3_h [make_strap_via strap_via3_h met3 via3 met4 200 200 1 4 100]
+set ::strap_via3_v [make_strap_via strap_via3_v met3 via3 met4 200 200 4 1 100]
+set ::strap_via4_h [make_strap_via strap_via4_h met4 via4 met5 800 800 1 3 400]
+set ::strap_via4_v [make_strap_via strap_via4_v met4 via4 met5 800 800 3 1 400]
+
+proc pdn_strap {net_name vertical pos rail ring} {
+    set block [ord::get_db_block]
+    set tech [ord::get_db_tech]
+    set net [$block findNet $net_name]
+    if {$net == "NULL"} {
+        puts stderr "\[ERROR\] no $net_name net for PDN strap"
+        exit 1
+    }
+    set swire [odb::dbSWire_create $net ROUTED]
+    # Strap body on met3, 4 um wide, rail centre to ring centre.
+    if {$vertical} {
+        odb::dbSBox_create $swire [$tech findLayer met3] \
+            [expr {$pos - 2000}] [expr {min($rail, $ring)}] \
+            [expr {$pos + 2000}] [expr {max($rail, $ring)}] STRIPE
+    } else {
+        odb::dbSBox_create $swire [$tech findLayer met3] \
+            [expr {min($rail, $ring)}] [expr {$pos - 2000}] \
+            [expr {max($rail, $ring)}] [expr {$pos + 2000}] STRIPE
+    }
+    # Via-stack landings at rail and ring centres.
+    foreach centre [list $rail $ring] {
+        foreach layer {met3 met4 met5} {
+            if {$vertical} {
+                odb::dbSBox_create $swire [$tech findLayer $layer] \
+                    [expr {$pos - 4000}] [expr {$centre - 1500}] \
+                    [expr {$pos + 4000}] [expr {$centre + 1500}] STRIPE
+            } else {
+                odb::dbSBox_create $swire [$tech findLayer $layer] \
+                    [expr {$centre - 1500}] [expr {$pos - 4000}] \
+                    [expr {$centre + 1500}] [expr {$pos + 4000}] STRIPE
+            }
+        }
+        # Via stacks as block vias: dbSBox cut-layer shapes
+        # are dropped by streamout (run dieA_padring15: no
+        # via3/via4 geometry at the landings in GDS, LVS
+        # extraction kept the four ring segments separate
+        # from the core nets). Block vias export as DEF via
+        # instances and stream out as cut geometry.
+        if {$vertical} {
+            odb::dbSBox_create $swire $::strap_via3_h $pos $centre STRIPE
+            odb::dbSBox_create $swire $::strap_via4_h $pos $centre STRIPE
+        } else {
+            odb::dbSBox_create $swire $::strap_via3_v $centre $pos STRIPE
+            odb::dbSBox_create $swire $::strap_via4_v $centre $pos STRIPE
+        }
+    }
+}
+# South (vertical straps): rail centres y VCCD 35210, VSSD 67910;
+# first grid strap centres y VCCD 266890, VSSD 270190 (DBU).
+foreach pos {407000 1280000} { pdn_strap VCCD 1 $pos 35210 266890 }
+foreach pos {841000 1862000} { pdn_strap VSSD 1 $pos 67910 270190 }
+# North: rail centres y VCCD 2388790, VSSD 2356090;
+# last grid strap centres y VCCD 2105050, VSSD 2108350.
+foreach pos {421000 1372000} { pdn_strap VCCD 1 $pos 2388790 2105050 }
+foreach pos {894000 1840000} { pdn_strap VSSD 1 $pos 2356090 2108350 }
+# West (horizontal straps): rail centres x VCCD 31210, VSSD 63910;
+# first grid strap centres x VCCD 266560, VSSD 269860.
+foreach pos {470000 1400000} { pdn_strap VCCD 0 $pos 31210 266560 }
+foreach pos {843000 1773000} { pdn_strap VSSD 0 $pos 63910 269860 }
+# East: rail centres x VCCD 2381790, VSSD 2349090;
+# last grid strap centres x VCCD 2109760, VSSD 2113060.
+foreach pos {397000 1216000} { pdn_strap VCCD 0 $pos 2381790 2109760 }
+foreach pos {804000 1779000} { pdn_strap VSSD 0 $pos 2349090 2113060 }
+puts "PDN straps added"
+
 
 puts "\[INFO\] Connecting ring signals…"
 

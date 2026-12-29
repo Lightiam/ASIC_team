@@ -1,0 +1,97 @@
+# LVS configuration for nce_die_chip_top (pad-ring die, sky130A).
+#
+# Contract (kept from the design rule this file was written under):
+# every transform entry below must state, in a comment at the entry,
+# the physical reason the input netlists cannot match the layout
+# without it. A transform with no named mismatch behind it does not
+# belong in this file. All transform lists start EMPTY; an entry is
+# added only when a measured mismatch class earns it, and the run
+# that measured it is named in the comment.
+#
+# Verdict discipline: this config never weakens a comparison. It
+# records how the reference netlist is constructed; the verdict is
+# decided only by scripts/lvs_die_top.py check, never by an engine
+# exit code alone.
+
+top: nce_die_chip_top
+design: nce_die_chip_top
+
+inputs:
+  # Powered gate-level netlist of the die top, as the LibreLane flow
+  # writes it for the padring15 run (flow final views on the EDA host).
+  verilog:
+    - flow/nce_die_chip/final/nce_die_chip_top.pnl.v
+  # Cell libraries per engine. netgen first; the KLayout engine entry
+  # exists so the second-engine cross-check can be added without a
+  # schema change, and is unused until a netgen verdict exists.
+  cells:
+    netgen:
+      - pdk_dir::libs.ref/sky130_fd_sc_hd/cdl/sky130_fd_sc_hd.cdl
+      - pdk_dir::libs.ref/sky130_fd_io/cdl/sky130_ef_io.cdl
+    klayout:
+      - pdk_dir::libs.ref/sky130_fd_sc_hd/cdl/sky130_fd_sc_hd.cdl
+      - pdk_dir::libs.ref/sky130_fd_io/cdl/sky130_ef_io.cdl
+  # Layout side: the GDS-extracted SPICE produced by the GDS-direct
+  # Magic extraction path (extract_spice.tcl, MAGIC_EXT_USE_GDS 1),
+  # first produced 2026-12-24. Not the odb->.mag path: that path's
+  # eight VCCD/VSSD segment nets were shown to be an extraction
+  # artefact of the .mag route (0 hits on the GDS path; the segments
+  # sat inside the pads listed under flatten_candidates below).
+  layout_spice: gds_extracted/nce_die_chip_top.spice
+  gds: flow/nce_die_chip/final/nce_die_chip_top.gds
+
+# Cells with no devices (metal, passivation openings and labels only).
+# Empty: no such cell has been named by a measured mismatch yet.
+no_devices: []
+
+# Pin aliasing: a port may be merged into another only when the cell
+# joins them with a single plain resistor of at most 1 Ohm (a genuine
+# device is never silently dropped). Empty: no measured case yet.
+pin_alias: []
+
+# Net joins at the top (global/substrate handling). Recorded from
+# what the extracted netlist actually shows, not assumed:
+# - The GDS-extracted netlist carries single VCCD and single VSSD
+#   nets (721,752 instances each in the 2026-12-24 extraction), so
+#   no join is needed for the pad rails on the GDS path.
+# - VPWR/VGND are the core globals in the powered netlist and are
+#   handled by the netgen PDK setup, not by a join here.
+join: []
+
+# Flatten candidates, named from evidence, NOT yet enabled: the eight
+# VCCD/VSSD segment nets on the odb->.mag path sat inside these four
+# pad instances, one rail segment per side. If the GDS-path comparison
+# shows per-pad extraction differences of the same kind, the parent
+# cells of these instances are the first flatten entries to test --
+# one at a time, with the run named in the comment.
+flatten_candidates:
+  - u_pad_scan_in
+  - u_pad_irq
+  - u_pad_link_tx
+  - u_pad_jtag_tms
+
+# Transform lists. All empty in v0 (see contract above).
+flatten: []
+rename_cells: []
+card_edit: []
+magic_flatten: []
+
+# Black-box decision, recorded explicitly rather than defaulted:
+# the ef_io pad cells are compared at device level, NOT black-boxed.
+# Reason: the pad ring is the object under signoff; comparing its
+# cells by pin names only would remove exactly the evidence the
+# padring15 LVS attempt exists to produce. If a named pad cell proves
+# unextractable, it earns an entry here with the run named.
+black_box: []
+
+# Device classes whose bulk-terminal / property handling the netgen
+# setup file (flow/nce_die_chip/netgen_setup.tcl) is extended for,
+# aimed at the recorded padring15 blocker: extracted-device
+# bulk-terminal permutations on the GDS path (87 subcircuits
+# mismatched in the stopped 2026-12-24 comparison, vs 2 on the
+# .mag path). The setup extension is measured against that count.
+blocker:
+  name: extracted-device bulk-terminal permutations (GDS path)
+  baseline_mismatched_subcircuits: 87
+  baseline_source: netgen run on the 2026-12-24 GDS-extracted netlist,
+    stopped after 45 minutes with no final verdict

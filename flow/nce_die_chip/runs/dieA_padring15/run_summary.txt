@@ -1,0 +1,11 @@
+FAIL  drc: klayout=1
+FAIL  lvs: LVS verdict not evidenced (lvs_match null/missing)
+FAIL  setup_slack: no per-corner slack evidence
+FAIL  hold_slack: no per-corner slack evidence
+PASS  antenna: count=0
+PASS  slew: reported=0
+FAIL  cap: count not evidenced (null/missing)
+PASS  report:drc_klayout: present: reports/drc_klayout.txt
+FAIL  report:lvs_summary: required evidence missing: reports/lvs.summary
+PASS  report:sta_summary: present: reports/sta_summary.txt
+verdict: FAIL (4/10 gates pass)

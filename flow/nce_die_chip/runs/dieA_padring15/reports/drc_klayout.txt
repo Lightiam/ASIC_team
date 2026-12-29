@@ -1,0 +1,6 @@
+KLayout DRC summary -- run dieA_padring15 (recorded from the run report)
+Total violations: 1
+  m2.2 (min met2 spacing): 1, at the south bridge_rx pad; root cause is
+  the ENABLE_H stub head, not DM[0].
+DRT 0, antenna 0, XOR 0, density 0, slew 0, fanout 0 in the same run.
+Seal ring placed and verified in the GDS.

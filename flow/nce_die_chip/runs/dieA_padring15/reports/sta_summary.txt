@@ -1,0 +1,7 @@
+STA summary -- run dieA_padring15
+No padring15 timing claim: flow STA does not propagate the clock from
+the black-box pad pin, so no per-corner slack table exists for this run.
+Last valid pad-ring timing evidence: padring8 -- setup +7.470 ns
+(max_ss), hold +0.098 ns (min_ff), TNS 0, all 9 corners, pruned wrapper,
+pad delay excluded. Those numbers belong to padring8 and are not
+relabelled as padring15 results.

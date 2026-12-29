@@ -1,0 +1,18 @@
+{
+  "design": "nce_die_chip_top (Die A lot wrapper, pad ring 15)",
+  "run": "dieA_padring15",
+  "drc_violations": {"klayout": 1},
+  "lvs_match": null,
+  "lvs_error_count": null,
+  "setup_slack_ns": null,
+  "hold_slack_ns": null,
+  "antenna_nets": 0,
+  "slew_violations": {"reported": 0},
+  "cap_violations": null,
+  "notes": [
+    "Retroactive evidence record assembled 2026-12-28 from the padring15 run reports on record; no new EDA run was made for this record.",
+    "KLayout DRC: 1 total, a single m2.2 min-met2-spacing violation at the south bridge_rx pad (root cause: ENABLE_H stub head). DRT, antenna, XOR, density, slew and fanout counts were 0 in the same run.",
+    "LVS: no verdict exists for padring15. The GDS-direct extraction comparison was stopped without a final result; lvs_match is null on purpose -- missing evidence, not a pass.",
+    "Timing: no padring15 STA claim exists (flow STA does not propagate the clock from the black-box pad pin). The last valid pad-ring timing evidence is padring8: setup +7.470 ns max_ss, hold +0.098 ns min_ff. Slack fields are null here rather than borrowing padring8 numbers."
+  ]
+}

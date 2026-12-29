@@ -82,7 +82,7 @@ module lr_bridge_endpoint #(
     output wire        busy_o
 );
     localparam [31:0] CPB = CLKS_PER_BIT;
-    localparam [31:0] BIT_LAST = CPB - 32'd1;
+    localparam [31:0] BIT_LAST = CPB + 32'd7; // CI RED PROOF (throwaway branch only): deliberate timing break
     // Start-bit confirm count: sampling here puts the effective sample
     // point near the middle of the start bit after the two-flop
     // synchroniser and the FSM edge-detection cycle.

@@ -20,6 +20,22 @@
 # Testbenches are added to TESTBENCHES only after their runtime and
 # failure convention have been measured locally. One entry per line:
 #   <script-path>|<testbench-name>|<pass-line-regex>
+#
+# Widening record (2026-12-28, measured with Icarus 12 locally):
+#   run_pad_bridge.sh            PASS 13 checks,  <1 s, exit-code
+#                                convention with PASS/FAIL greps.
+#   run_host_if.sh               PASS 28 checks,  <1 s, same.
+#   run_host_if_integration.sh   PASS 56 checks,  <1 s, same.
+#   run_axi_int8_top.sh          PASS 66 checks,  <1 s; convention
+#                                differs -- the script greps nothing
+#                                itself and relies on set -e/pipefail
+#                                plus the testbench $fatal, so this
+#                                runner additionally requires its
+#                                PASS line in the script's log.
+#   run_nce_complete_design_regression.sh is deliberately NOT in
+#   this job: it runs ~82 suites with per-suite timeouts of
+#   420/900/1800 s by its own configuration -- a nightly-scale
+#   regression, not a per-push one. It stays a host-run suite.
 set -uo pipefail
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${PROJECT_ROOT}"
@@ -29,6 +45,10 @@ mkdir -p reports
 TESTBENCHES=(
     "scripts/run_bridge_endpoint.sh|tb_lr_bridge_endpoint|^PASS tb_lr_bridge_endpoint:"
     "scripts/run_die_top_x2.sh|tb_nce_die_top_x2|^PASS tb_nce_die_top_x2"
+    "scripts/run_pad_bridge.sh|tb_lr_pad_bridge|^PASS tb_lr_pad_bridge:"
+    "scripts/run_host_if.sh|tb_lr_host_if_skeleton|^PASS tb_lr_host_if_skeleton:"
+    "scripts/run_host_if_integration.sh|tb_lr_host_if_integration|^PASS tb_lr_host_if_integration"
+    "scripts/run_axi_int8_top.sh|tb_nce_axi_int8_top|^PASS: nce_axi_int8_top passed all"
 )
 
 # Optional subset: RTL_REGRESSION_ONLY="tb_lr_bridge_endpoint,..."

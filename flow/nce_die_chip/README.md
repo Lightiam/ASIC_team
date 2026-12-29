@@ -50,6 +50,15 @@ this pad cell).
    power per corner vs 260 mW/die core-top limit (pad/IO power
    reported separately, not hidden inside it), GDS size + sha256,
    checker verdict including pad_ring/esd/seal lines.
+   Standard tail of every padring run, after the evidence above is
+   collected into the run directory: run
+   `scripts/run_padring_evidence.sh <run-id> <run-dir> [gds]`, which
+   writes the run's manifest.txt (provenance: git state, tool and
+   PDK versions, container image, config and GDS hashes) and
+   run_summary.txt (per-gate PASS/FAIL; missing evidence is a FAIL).
+   The wrapper's exit code is the run's evidence verdict -- a run is
+   not recorded as passing while it exits non-zero. Worked example:
+   flow/nce_die_chip/runs/dieA_padring15/ (retroactive record).
 4. ESD/latch-up and seal-ring checks per the frame/foundry route;
    equivalence per `docs/fab_ready/EQY_GATE_STATUS.md` (BLOCKED
    until the custom-script route lands).

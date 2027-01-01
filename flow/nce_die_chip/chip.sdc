@@ -1,14 +1,27 @@
 # ----------------------------------------------------------------------------
 # Chip-level constraints for nce_die_chip_top (Die A pad-ring wrapper).
 #
-# Signoff SDC. The clock is defined on the clock pad's core-side
-# output pin (u_pad_clk/IN, the clk_i net), NOT on the pad_clk port:
-# the pad cell is a blackbox with no liberty timing arc in this flow,
-# so a clock defined on the port does not propagate to the core
-# (run dieA_padring7: CTS found 0 clock nets, post-route STA had no
-# reg-to-reg paths). Pad insertion delay is therefore EXCLUDED from
-# every number produced with this SDC and must be added from the
-# selected pad library before any signoff claim.
+# Signoff SDC. The clock is defined on the pad_clk PORT and
+# propagates through the pad cell's liberty timing arc to the
+# core (dieA_padring16 candidate, NOT yet rerun): EXTRA_LIBS
+# in the generated config loads the arc stub in pad_arc/
+# (the PDK's own PAD->IN NLDM blocks, copied verbatim; the
+# PDK liberty names a _wrapped cell this design does not
+# instantiate), so the pad is no longer a blackbox to signoff
+# STA and pad insertion delay is INCLUDED in numbers produced
+# with this SDC. The stub mechanism is proven at mini-design
+# level (OpenSTA, 2026-12-31: port clock propagates, 1.30 ns
+# pad delay at tt, identical to the PDK wrapped liberty).
+# History: up to padring15 the flow loaded no
+# pad liberty, so the clock had to be defined at u_pad_clk/IN
+# and pad delay was excluded (run dieA_padring7: a port clock
+# without the arc did not propagate; CTS found 0 clock nets).
+# The PnR SDC keeps the proven IN-pin root for CTS. Only the
+# tt pad arc exists at this design's voltages in this PDK
+# version, so the tt pad arc is used at every corner -- a
+# stated approximation. No timing number from this SDC is a
+# claim until a padring16 signoff STA run shows propagated
+# reg-to-reg paths with the pad arc in the path.
 # I/O delays are placeholders carried from the block-level die.sdc
 # convention (max 4.0 ns, min 0.5 ns on a 40 ns clock), applied at
 # the pad ports; no package or board timing budget exists yet.
@@ -16,7 +29,7 @@
 # reset pad stays constrained like the block level.
 # ----------------------------------------------------------------------------
 
-create_clock -name clk_i -period 40.0 [get_pins u_pad_clk/IN]
+create_clock -name clk_i -period 40.0 [get_ports pad_clk]
 set_clock_uncertainty 0.25 [get_clocks clk_i]
 set_clock_transition  0.15 [get_clocks clk_i]
 

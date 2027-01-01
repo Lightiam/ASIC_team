@@ -618,6 +618,34 @@ def met2_edge_obstructions():
                 obs.append(["met2", pos, lo, extent, hi])
             else:
                 obs.append(["met2", lo, pos, hi, extent])
+    # South shoulder guards (dieA_padring16 candidate, NOT yet
+    # rerun): padring15's single remaining m2.2 was measured
+    # directly on the streamed GDS (KLayout space_check on this
+    # VM, 2026-12-31: exactly 1 marker in the south band, bbox
+    # (1797.793, 24.21)-(1797.855, 24.342), matching the run
+    # record at (1797.84, 24.21)). The pair is a routed tie
+    # wire's top edge at y 24.21 passing 0.085 um under the stub
+    # head's slanted shoulder. Measured head geometry at that
+    # pad: pin stem 0.26 um wide at y 24.0-24.28, shoulder
+    # slanting out to 0.77 um wide at y 24.545. The per-pin gap
+    # (±0.35) lets a tie jog into the shoulder zone beside the
+    # stem. Guards fill the gap at the shoulder heights
+    # (y 24.14-24.685 = head top 24.545 + 0.14 spacing, down to
+    # stem top 24.28 - 0.14) except the stem's own 0.26 um
+    # access channel, so a tie can still rise through the
+    # channel to the pin but cannot jog under the shoulder.
+    # South only: no other side has a measured violation of
+    # this class (repo rule: no transform without a named
+    # mismatch). DRT risk is real (see history above); this
+    # change is a candidate until a padring16 run shows
+    # DRT 0 and KLayout m2.2 0 in the same run.
+    for origin in GPIO_ORIGINS["south"]:
+        for centre in GPIO_PIN_CENTRES:
+            c = origin + centre
+            g1, g2 = round(c - 0.35, 3), round(c + 0.35, 3)
+            ch1, ch2 = round(c - 0.13, 3), round(c + 0.13, 3)
+            obs.append(["met2", g1, 24.14, ch1, 24.685])
+            obs.append(["met2", ch2, 24.14, g2, 24.685])
     return obs
 
 
@@ -770,6 +798,27 @@ def gen_config(lists):
         ],
         "PAD_VERILOG_MODELS": [
             "pdk_dir::libs.ref/sky130_fd_io/verilog/sky130_ef_io.v",
+        ],
+        # Pad liberty for signoff STA (dieA_padring16 candidate,
+        # NOT yet rerun in the full flow): the flow loaded no
+        # pad liberty, so the pad was a blackbox to STA and the
+        # clock had to be defined at u_pad_clk/IN with pad delay
+        # excluded. The PDK's gpiov2 liberty names its cell
+        # sky130_ef_io__gpiov2_pad_wrapped, not the plain cell
+        # this design instantiates, so it cannot be loaded
+        # directly. The arc stub in pad_arc/ declares the plain
+        # cell with the PAD->IN NLDM blocks copied verbatim
+        # from that PDK file (tt corner, the only one published
+        # at this design's 1.80 V / 3.30 V); see its header for
+        # provenance and the OpenSTA mini-design proof (clock
+        # at the port propagates, 1.30 ns pad delay, identical
+        # to the wrapped liberty). The tt arc is used at every
+        # corner, a stated approximation. PnR SDC keeps the
+        # proven IN-pin clock root for CTS. Candidate until a
+        # padring16 signoff STA run shows propagated reg-to-reg
+        # paths with the pad arc in the path.
+        "EXTRA_LIBS": [
+            "dir::pad_arc/sky130_ef_io__gpiov2_pad_arc.lib",
         ],
         "PAD_SPICE_MODELS": [
             "pdk_dir::libs.ref/sky130_fd_io/spice/sky130_fd_io.spice",

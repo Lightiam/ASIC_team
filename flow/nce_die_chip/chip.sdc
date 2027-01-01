@@ -18,10 +18,23 @@
 # without the arc did not propagate; CTS found 0 clock nets).
 # The PnR SDC keeps the proven IN-pin root for CTS. Only the
 # tt pad arc exists at this design's voltages in this PDK
-# version, so the tt pad arc is used at every corner -- a
-# stated approximation. No timing number from this SDC is a
-# claim until a padring16 signoff STA run shows propagated
-# reg-to-reg paths with the pad arc in the path.
+# version, so every number produced with this SDC is labelled
+# "tt pad arc at all corners" -- an approximation that
+# flatters setup, because the tt PAD->IN delay understates
+# the slow-corner pad delay. Once a padring16 signoff STA run
+# derives setup with the arc in the path, quote it two ways:
+# at the tt pad delay and at a scaled worst-case pad delay.
+# padring8's +7.470 ns max_ss does NOT carry over to this
+# SDC; it has to be re-derived with the arc in the path, and
+# until then no padring setup number is current. No timing
+# number from this SDC is a claim until a padring16 signoff
+# STA run shows propagated reg-to-reg paths with the pad arc
+# in the path.
+# Scope limit: the arc stub models the clock path only
+# (PAD->IN). No core->PAD arcs exist, so set_output_delay
+# checks on the data pads may read as unconstrained instead
+# of failing; the run summary gates on the unconstrained
+# output endpoint count for exactly this reason.
 # I/O delays are placeholders carried from the block-level die.sdc
 # convention (max 4.0 ns, min 0.5 ns on a 40 ns clock), applied at
 # the pad ports; no package or board timing budget exists yet.

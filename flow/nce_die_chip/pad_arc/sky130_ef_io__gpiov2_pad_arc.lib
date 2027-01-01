@@ -28,9 +28,32 @@
  * Scope: STA clock/data propagation through the clock pad
  * only. This is NOT a full liberty for the cell: no other
  * pins, no power data, no arcs for any other pad instance
- * type. tt corner only, because that is the only corner the
- * PDK publishes at this design's voltages. Candidate until
- * a padring16 signoff STA run uses it end to end.
+ * type, and NO core->PAD arcs -- set_output_delay checks on
+ * the data pads can therefore read as unconstrained instead
+ * of failing, and the run summary gates on the unconstrained
+ * output endpoint count for exactly this reason. tt corner
+ * only, because that is the only corner the PDK publishes
+ * at this design's voltages: every number produced with
+ * this stub is labelled "tt pad arc at all corners", an
+ * approximation that flatters setup. Candidate until a
+ * padring16 signoff STA run uses it end to end.
+ *
+ * Conditional arcs: the three PAD->IN timing groups are
+ * selected by IB_MODE_SEL / VTRIP_SEL. Tie-off audit
+ * (2027-01-01, generated wrapper rtl/top/nce_die_chip_top.sv,
+ * all 21 gpiov2 instances): IB_MODE_SEL and VTRIP_SEL are
+ * tied LO on every instance, so the active arc is the
+ * (!IB_MODE_SEL & !VTRIP_SEL) group (cell_rise 1.152-
+ * 192.816 ns over the table, all positive; 1.30 ns at the
+ * mini-design operating point). The (!IB_MODE_SEL &
+ * VTRIP_SEL) group, whose cell_rise table goes to
+ * -185.219 ns, is selected only if VTRIP_SEL is tied HI,
+ * which no instance does. INP_DIS is tied LO on all 11
+ * input pads (IN = PAD) and HI on all 10 output pads
+ * (input path disabled; their IN pin is unconnected).
+ * Remaining check, pending the padring16 STA run: confirm
+ * in the STA log that this arc is the active one and that
+ * report_timing from pad_clk carries ~1.3 ns of pad delay.
  */
 library (sky130_ef_io__gpiov2_pad_arc_tt) {
   technology (cmos);

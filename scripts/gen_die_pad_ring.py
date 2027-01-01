@@ -554,6 +554,43 @@ GPIO_PIN_CENTRES = [
 # (see met2_edge_obstructions history).
 GPIO_ENABLE_H_CENTRE = 35.59
 
+# South shoulder-guard candidates (dieA_padring16). The one
+# measured m2.2 marker on the padring15 GDS of record is at
+# south origin 1748 (u_pad_bridge_rx), pin centre 49.985 --
+# measured from the GDS geometry; see met2_edge_obstructions.
+SHOULDER_GUARD_MEASURED_PIN = (1748, 49.985)
+# Candidate selection: "A" guards the measured pin only (the
+# only placement justified by the measured count of 1, taken
+# over all four pad bands of the GDS of record); "B" guards
+# every south stub pin and exists as a comparison candidate
+# only. Default A; PAD_GUARD_CANDIDATE=B regenerates the
+# candidate-B variant config and nothing else changes.
+SHOULDER_GUARD_CANDIDATE = os.environ.get("PAD_GUARD_CANDIDATE", "A")
+# Access-channel half-width under the guards (fix directed
+# 2026-12-31): as first committed in 4918d8a the channel was
+# c +/- 0.13 (0.26 um wide). A minimum met2 wire (0.14) with
+# 0.14 spacing to each guard edge needs 0.42 um, so no met2
+# wire could legally run in a 0.26 channel; each pin's only
+# access was from below y 24.14 onto the 0.26 x 0.14 stem.
+# The channel is opened to c +/- 0.21 (0.42 um): a centred
+# minimum wire then keeps exactly 0.14 spacing to both guard
+# edges over the full guard height. A bottom taper was
+# rejected: the wire must reach the stem top (y 24.28),
+# exactly where a taper is narrowest, recreating the
+# blockage at the contact end. This arithmetic does NOT
+# prove the widened channel stays m2.2-clean -- a foreign
+# wire jogging in the channel is a router outcome, proven
+# only by the padring16 DRT + KLayout rerun and that run's
+# south-pin opens/unrouted counts.
+SHOULDER_GUARD_CHANNEL_HALF = 0.21
+
+
+def _shoulder_guard_pins():
+    if SHOULDER_GUARD_CANDIDATE == "B":
+        return [(o, c) for o in GPIO_ORIGINS["south"]
+                for c in GPIO_PIN_CENTRES]
+    return [SHOULDER_GUARD_MEASURED_PIN]
+
 
 def met2_edge_obstructions():
     """Met2 strip over the pad stub-tip zone, with a 0.7 um
@@ -618,34 +655,51 @@ def met2_edge_obstructions():
                 obs.append(["met2", pos, lo, extent, hi])
             else:
                 obs.append(["met2", lo, pos, hi, extent])
-    # South shoulder guards (dieA_padring16 candidate, NOT yet
-    # rerun): padring15's single remaining m2.2 was measured
-    # directly on the streamed GDS (KLayout space_check on this
-    # VM, 2026-12-31: exactly 1 marker in the south band, bbox
-    # (1797.793, 24.21)-(1797.855, 24.342), matching the run
-    # record at (1797.84, 24.21)). The pair is a routed tie
-    # wire's top edge at y 24.21 passing 0.085 um under the stub
-    # head's slanted shoulder. Measured head geometry at that
-    # pad: pin stem 0.26 um wide at y 24.0-24.28, shoulder
-    # slanting out to 0.77 um wide at y 24.545. The per-pin gap
-    # (±0.35) lets a tie jog into the shoulder zone beside the
-    # stem. Guards fill the gap at the shoulder heights
-    # (y 24.14-24.685 = head top 24.545 + 0.14 spacing, down to
-    # stem top 24.28 - 0.14) except the stem's own 0.26 um
-    # access channel, so a tie can still rise through the
-    # channel to the pin but cannot jog under the shoulder.
-    # South only: no other side has a measured violation of
-    # this class (repo rule: no transform without a named
-    # mismatch). DRT risk is real (see history above); this
-    # change is a candidate until a padring16 run shows
-    # DRT 0 and KLayout m2.2 0 in the same run.
-    for origin in GPIO_ORIGINS["south"]:
-        for centre in GPIO_PIN_CENTRES:
-            c = origin + centre
-            g1, g2 = round(c - 0.35, 3), round(c + 0.35, 3)
-            ch1, ch2 = round(c - 0.13, 3), round(c + 0.13, 3)
-            obs.append(["met2", g1, 24.14, ch1, 24.685])
-            obs.append(["met2", ch2, 24.14, g2, 24.685])
+    # South shoulder guards (dieA_padring16 candidates, NOT
+    # yet rerun): padring15's single remaining m2.2 was
+    # measured directly on the streamed GDS of record
+    # (KLayout space_check(0.14) on met2, this VM): exactly
+    # 1 marker in the south band, bbox (1797.793, 24.21)-
+    # (1797.855, 24.342), and -- measured the same way on
+    # 2027-01-01 -- 0 markers in the north, west and east
+    # bands. The full count of this class on the GDS of
+    # record is 1. The pair is a routed tie wire's top edge
+    # at y 24.21 passing 0.085 um under a stub head's slanted
+    # shoulder. The head was identified from the GDS geometry
+    # itself, not from a name: stem x 1797.855-1798.115 at
+    # y 24.0-24.28 (0.26 um wide, centre 1797.985), shoulder
+    # slanting out to x 1797.590-1798.360 (0.77 um wide) at
+    # y 24.545. In generator coordinates that is south origin
+    # 1748 (u_pad_bridge_rx), pin centre 49.985. NOTE: the
+    # padring15 DRC summary names the ENABLE_H head, but the
+    # generator's named ENABLE_H centre is 35.59, which sits
+    # at x 1783.59 on this pad and carries NO marker; guard
+    # placement follows the measured geometry, and the
+    # discrepancy is recorded in the run record. The per-pin
+    # gap (±0.35) lets a tie jog into the shoulder zone beside
+    # the stem; guards fill the gap at the shoulder heights
+    # (y 24.14-24.685 = head top 24.545 + 0.14 spacing, down
+    # to stem top 24.28 - 0.14) except the stem's access
+    # channel (SHOULDER_GUARD_CHANNEL_HALF below), so a tie
+    # can still rise through the channel to the pin but
+    # cannot jog under the shoulder.
+    # Candidate A (default) guards the one measured pin
+    # only -- the only placement justified by the measured
+    # count of 1 (repo rule: no transform without a named
+    # mismatch). Candidate B guards every south stub pin;
+    # it is committed as a comparison candidate only and is
+    # NOT justified by the count. DRT risk is real (see
+    # history above); neither candidate is proven until a
+    # padring16 run shows DRT 0 and KLayout m2.2 0 in the
+    # same run, with the south-pin opens/unrouted counts
+    # read from that run's summary.
+    for origin, centre in _shoulder_guard_pins():
+        c = origin + centre
+        g1, g2 = round(c - 0.35, 3), round(c + 0.35, 3)
+        ch1 = round(c - SHOULDER_GUARD_CHANNEL_HALF, 3)
+        ch2 = round(c + SHOULDER_GUARD_CHANNEL_HALF, 3)
+        obs.append(["met2", g1, 24.14, ch1, 24.685])
+        obs.append(["met2", ch2, 24.14, g2, 24.685])
     return obs
 
 

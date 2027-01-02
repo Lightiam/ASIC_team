@@ -49,6 +49,27 @@ Setup must be quoted two ways once derived -- at the tt pad delay
 and at a scaled worst-case pad delay -- and no earlier run's
 number (padring8's included) carries over.
 
+Two report rules (directed 2027-01-01) are hard gates here, not
+style guidance:
+
+  * Every violation line prints a count. The violation_counts gate
+    scans the run's record text (the three report files and the
+    metrics notes); a line that names a violation without a number
+    on the same line FAILs the run. A bare heading is not evidence.
+  * No run may state "GDS generated" (or an equivalent completion
+    claim) unless every check in the set carries a verdict. The
+    gds_claim gate scans the same record text (plus manifest.txt)
+    for a completion claim; if one is present while any gate in
+    this summary failed for missing evidence -- i.e. that check
+    carries no verdict -- the run FAILs on the claim. A counted
+    FAIL is a verdict; a blank is not.
+
+Blocker weighting for the lot of five is not encoded here: this
+tool reports gates flat. The weighting (pad-clock timing, LVS
+verdict, m2.2/Magic, equivalence, VCCD join for IR/PSM -- in that
+order; density, fill, power and SPEF are foundry-signoff stage,
+not lot blockers) lives in the run record.
+
 Exit code: 0 = all gates PASS, 1 = any gate FAIL, 2 = bad input.
 """
 
@@ -65,29 +86,38 @@ REQUIRED_REPORTS = {
 }
 
 
-def gate(results, name, ok, detail):
-    results.append((name, bool(ok), detail))
+def gate(results, name, ok, detail, evidenced=True):
+    # evidenced=False marks a FAIL that carries no verdict: the
+    # check was not run or its evidence is missing. The gds_claim
+    # gate keys on it -- a completion claim over a verdict-less
+    # check is exactly what the 2027-01-01 report rule forbids.
+    results.append((name, bool(ok), detail, bool(evidenced)))
 
 
 def count_gate(results, name, value):
     if value is None:
-        gate(results, name, False, "count not evidenced (null/missing)")
+        gate(results, name, False, "count not evidenced (null/missing)",
+             evidenced=False)
     elif isinstance(value, dict):
         if not value:
-            gate(results, name, False, "empty dict (no evidence)")
+            gate(results, name, False, "empty dict (no evidence)",
+                 evidenced=False)
         else:
             bad = {k: v for k, v in value.items() if v is None or v != 0}
             detail = ", ".join(f"{k}={v}" for k, v in sorted(value.items()))
-            gate(results, name, not bad, detail)
+            gate(results, name, not bad, detail,
+                 evidenced=all(v is not None for v in value.values()))
     elif isinstance(value, (int, float)):
         gate(results, name, value == 0, f"count={value}")
     else:
-        gate(results, name, False, f"unrecognised value {value!r}")
+        gate(results, name, False, f"unrecognised value {value!r}",
+             evidenced=False)
 
 
 def slack_gate(results, name, value):
     if not isinstance(value, dict) or not value:
-        gate(results, name, False, "no per-corner slack evidence")
+        gate(results, name, False, "no per-corner slack evidence",
+             evidenced=False)
         return
     bad = {k: v for k, v in value.items()
            if not isinstance(v, (int, float)) or v < 0}
@@ -98,7 +128,9 @@ def slack_gate(results, name, value):
     # tt pad arc at all corners (see module docstring); label
     # it on the number itself so it cannot be quoted bare.
     detail += " [tt pad arc at all corners]"
-    gate(results, name, not bad, detail)
+    gate(results, name, not bad, detail,
+         evidenced=all(isinstance(v, (int, float))
+                       for v in value.values()))
 
 
 def sta_evidence(run_dir):
@@ -132,7 +164,7 @@ def pad_arc_gate(results, ev):
     if loaded is None:
         gate(results, "pad_arc", False,
              "pad arc load not evidenced in STA summary "
-             "(pad_arc_lib_loaded line missing)")
+             "(pad_arc_lib_loaded line missing)", evidenced=False)
     elif not loaded:
         gate(results, "pad_arc", False,
              "pad arc library did NOT load: clock rooted at pad_clk "
@@ -141,7 +173,8 @@ def pad_arc_gate(results, ev):
     elif delay is None:
         gate(results, "pad_arc", False,
              "pad arc loaded but clock path carries no evidenced pad "
-             "delay (pad_clk_path_delay_ns line missing)")
+             "delay (pad_clk_path_delay_ns line missing)",
+             evidenced=False)
     elif delay <= 0:
         gate(results, "pad_arc", False,
              f"clock path pad delay not positive: {delay} ns")
@@ -157,7 +190,7 @@ def unconstrained_gate(results, ev):
         gate(results, "unconstrained_outputs", False,
              "unconstrained output endpoint count not evidenced in "
              "STA summary (unconstrained_output_endpoints line "
-             "missing)")
+             "missing)", evidenced=False)
     elif n == 0:
         gate(results, "unconstrained_outputs", True,
              "0 unconstrained output endpoints evidenced")
@@ -167,6 +200,99 @@ def unconstrained_gate(results, ev):
              f"models the clock path only (PAD->IN; no core->PAD "
              f"arcs), so set_output_delay checks on those pads are "
              f"not evidenced -- only the clock path is modelled")
+
+VIOLATION_RE = re.compile(r"violation", re.I)
+COUNT_RE = re.compile(r"[0-9]")
+GDS_CLAIM_RE = re.compile(
+    r"\bGDS(II)?\b[^.\n]{0,60}\b(generated|streamed|produced|"
+    r"complete|completed|finished)\b"
+    r"|\b(generated|produced|streamed)\b[^.\n]{0,40}\bGDS(II)?\b",
+    re.I)
+
+
+def record_texts(run_dir, metrics):
+    """The run's record text: (label, lines) for every present
+    report file, plus the metrics notes. This is the text a reader
+    of the record actually sees, so it is what the report rules
+    police."""
+    texts = []
+    for rel in REQUIRED_REPORTS.values():
+        path = run_dir / rel
+        if path.is_file():
+            texts.append((rel, path.read_text(errors="replace")
+                          .splitlines()))
+    manifest = run_dir / "manifest.txt"
+    if manifest.is_file():
+        texts.append(("manifest.txt", manifest.read_text(
+            errors="replace").splitlines()))
+    if metrics is not None:
+        for note in metrics.get("notes") or []:
+            if isinstance(note, str):
+                texts.append(("metrics.json notes",
+                              note.splitlines()))
+    return texts
+
+
+def violation_counts_gate(results, run_dir, metrics):
+    """Report rule (2027-01-01): every violation line prints a
+    count. A line naming a violation with no number on the same
+    line FAILs; no record text at all FAILs as not evidenced."""
+    texts = [(label, lines) for label, lines
+             in record_texts(run_dir, metrics)
+             if label != "manifest.txt"]
+    if not texts:
+        gate(results, "violation_counts", False,
+             "no record text present: violation lines cannot be "
+             "checked for counts", evidenced=False)
+        return
+    checked = 0
+    bad = []
+    for label, lines in texts:
+        for line in lines:
+            if VIOLATION_RE.search(line):
+                checked += 1
+                if not COUNT_RE.search(line):
+                    bad.append(f"{label}: {line.strip()}")
+    if bad:
+        gate(results, "violation_counts", False,
+             "violation line(s) without a count: "
+             + "; ".join(bad))
+    else:
+        gate(results, "violation_counts", True,
+             f"{checked} violation line(s) in the record text, "
+             f"every one carries a count")
+
+
+def gds_claim_gate(results, run_dir, metrics):
+    """Report rule (2027-01-01): no run states GDS generated (or
+    an equivalent completion claim) unless every check in the set
+    carries a verdict. A gate that failed for missing evidence
+    carries no verdict; a counted FAIL does."""
+    claim = None
+    for label, lines in record_texts(run_dir, metrics):
+        for line in lines:
+            if GDS_CLAIM_RE.search(line):
+                claim = f"{label}: {line.strip()}"
+                break
+        if claim:
+            break
+    if claim is None:
+        gate(results, "gds_claim", True,
+             "no GDS completion claim in the record text")
+        return
+    verdictless = [name for name, ok, detail, ev in results
+                   if not ev]
+    if verdictless:
+        gate(results, "gds_claim", False,
+             f"record states a GDS completion claim ({claim}) but "
+             f"these checks carry no verdict: "
+             f"{', '.join(verdictless)} -- a run may not state GDS "
+             f"generated unless every check carries a verdict")
+    else:
+        gate(results, "gds_claim", True,
+             f"GDS completion claim present ({claim}) and every "
+             f"check in the set carries a verdict")
+
 
 
 def main(argv=None):
@@ -190,7 +316,7 @@ def main(argv=None):
             return 2
     else:
         gate(results, "metrics", False,
-             f"metrics file missing: {metrics_path}")
+             f"metrics file missing: {metrics_path}", evidenced=False)
 
     if metrics is not None:
         count_gate(results, "drc", metrics.get("drc_violations"))
@@ -198,7 +324,8 @@ def main(argv=None):
         lvs_err = metrics.get("lvs_error_count")
         if lvs_match is None:
             gate(results, "lvs", False,
-                 "LVS verdict not evidenced (lvs_match null/missing)")
+                 "LVS verdict not evidenced (lvs_match null/missing)",
+                 evidenced=False)
         else:
             gate(results, "lvs",
                  lvs_match is True and (lvs_err in (0, None)),
@@ -216,15 +343,17 @@ def main(argv=None):
             gate(results, name, True, f"present: {rel}")
         else:
             gate(results, name, False,
-                 f"required evidence missing: {rel}")
+                 f"required evidence missing: {rel}", evidenced=False)
 
     ev = sta_evidence(run_dir)
     pad_arc_gate(results, ev)
     unconstrained_gate(results, ev)
+    violation_counts_gate(results, run_dir, metrics)
+    gds_claim_gate(results, run_dir, metrics)
 
     failed = [r for r in results if not r[1]]
     lines = [f"{'PASS' if ok else 'FAIL'}  {name}: {detail}"
-             for name, ok, detail in results]
+             for name, ok, detail, _ev in results]
     if metrics is not None and (metrics.get("setup_slack_ns")
                                 or metrics.get("hold_slack_ns")):
         lines.append(

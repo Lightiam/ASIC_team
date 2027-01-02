@@ -38,7 +38,11 @@ until the foundry-signoff stage:
   (a) Timing with a real clock at pad_clk and the pad-arc delay.
   (b) The LVS verdict on streamed GDS, against the 87-subcircuit
       baseline.
-  (c) The m2.2 at south bridge_rx, and the Magic count.
+  (c) The m2.2 at south bridge_rx — evidenced on padring15 by
+      KLayout, count exactly 1 — and the Magic DRC run still to
+      take on the same GDS: on padring15 Magic DRC is a MISSING
+      RUN (NOT RUN, not evidenced), not a failure and not a
+      failing count.
   (d) Equivalence — NOT PROVEN.
   (e) The VCCD join for IR/PSM, in its live form (see the check
       table): the in-flow IR/PSM read from the ODB (OpenROAD
@@ -85,11 +89,23 @@ Tool gates (scripts/signoff/run_summary.py):
     purpose). The 87 is a subcircuit mismatch count from a
     stopped Dec 24 run, not a verdict. PENDING: a completed
     top-cell comparison on streamed GDS, read against that 87
-    baseline. Filled by: the VM LVS chain (baseline, repo-setup,
-    repo+corner — still running at this writing, no counts
-    landed; the one "chain done" line in its results file is
-    marked VOID by the chain's own correction) and the LVS of
-    the padring16-A run itself.
+    baseline. Filled by: the VM LVS runs, and the LVS of the
+    padring16-A run itself. RUN ARRANGEMENT (2027-01-01 evening
+    PT, Bola's directive): the chain watchdog (cron
+    asic-lvs-chain-watch) was restarting the chain roughly every
+    90 minutes from the first unfinished step and the baseline
+    never completed inside one window, so the watchdog restart
+    is DISABLED, the chain service is stopped, and ONE clean
+    baseline netgen run (same baseline step, same SHA-verified
+    inputs in ~/workspace/asic_lvs_inputs/) was started Fri
+    2027-01-01 21:10:49 PT (Sat 2027-01-02 05:10:49 UTC) under
+    systemd unit asic-lvs-baseline-once, with no restart and no
+    window; netgen was verified running after the start. No
+    counts have landed yet. LVS stays NOT PROVEN until a report
+    file lands with counts in it. The one "chain done" line in
+    the results file (2027-01-01 21:30 UTC, baseline 0/0) is
+    VOID, per the chain's own correction line, and is not a
+    result.
  3. setup_slack — LOT BLOCKER (a).
     padring15: FAIL, no per-corner slack evidence; no padring15
     timing claim exists. PENDING: setup slack from the
@@ -146,14 +162,24 @@ Tool gates (scripts/signoff/run_summary.py):
 
 Record-level checks (not tool gates; same evidence rule):
 
-15. Magic DRC count — LOT BLOCKER (c), second half.
-    padring15: NOT EVIDENCED in its committed metrics (the drc
-    dict carries klayout only; Magic counts quoted for earlier
-    rings were IO-maglef abstraction numbers, not a padring15
-    count). PENDING for A: a Magic count in the candidate A
-    metrics (drc_violations.magic), printed as a count like
-    every other violation line. Filled by: the padring16-A flow
-    run's Magic DRC step.
+15. Magic DRC — LOT BLOCKER (c), second half, stated as a
+    missing run (wording corrected 2027-01-01 evening PT).
+    padring15: NOT RUN. Magic DRC was never run on padring15;
+    its committed metrics carry no Magic count (the drc dict is
+    KLayout only). This is a run still to take on the same GDS,
+    status NOT RUN / not evidenced — it is NOT a failure, and
+    there is no failing Magic count for padring15. The 8,683
+    figure sometimes quoted was padring14's Magic count
+    (historical only, from that ring's run); it is not a
+    standing count and is not quoted as current in this record.
+    The m2.2 half of blocker (c) is the opposite case:
+    evidenced on padring15 by KLayout, count exactly 1, at
+    south bridge_rx (gate 1). PENDING: the Magic DRC run on the
+    padring15 GDS of record (the missing run), and a Magic
+    count in the candidate A metrics (drc_violations.magic),
+    printed as a count like every other violation line. Filled
+    by: the Magic DRC run on the same GDS, and the padring16-A
+    flow run's Magic DRC step.
 16. DRT (detailed routing) — padring15: 0, stated in its DRC
     report text (carried as padring15 evidence). PENDING for A:
     DRT 0 in the candidate A run — half of the prove-A terms
@@ -193,8 +219,10 @@ Foundry-signoff stage (secondary; recorded, not blocking):
 
 ## What fills this record, in order
 
- 1. The LVS verdict — VM chain (running) against the 87
-    baseline, then the padring16-A run's own LVS.
+ 1. The LVS verdict — the one uninterrupted VM baseline run
+    (started 2027-01-01 21:10:49 PT, watchdog restart disabled;
+    see gate 2) against the 87 baseline, then repo-setup and
+    repo+corner, then the padring16-A run's own LVS.
  2. The padring16 candidate A flow run — fills gates 1, 5-10,
     15, 16, 18, 19 and produces the signoff STA.
  3. The padring16-A signoff STA — fills gates 3, 4, 11, 12 and
